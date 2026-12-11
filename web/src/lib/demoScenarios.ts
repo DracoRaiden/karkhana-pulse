@@ -27,8 +27,8 @@ export const DEMO_SCENARIOS: DemoScenarioTrigger[] = [
     station: "STITCHING",
     submittedBy: "Master Tariq",
     hasFixturePhoto: true,
-    samplePhotoPath: "/demo/oil_stain_polo.png",
-    impactPreview: "PKR 45,000 penalty risk + MAT-01 PO + HITL cards",
+    samplePhotoPath: "/demo/stained-polo-shirt.jpg",
+    impactPreview: "PKR 45,000 fine risk · Restock required · Management approvals",
     request: {
       text: "Master Tariq ki machine jam ho gayi, Order 402 ke 15 pieces pe oil stain aa gaya",
       audioS3Key: null,
@@ -45,7 +45,7 @@ export const DEMO_SCENARIOS: DemoScenarioTrigger[] = [
     station: "STITCHING",
     submittedBy: "Bilal",
     hasFixturePhoto: false,
-    impactPreview: "Moves ORD-401 to QC & credits Bilal's daily ledger",
+    impactPreview: "Moves ORD-401 to Ready for QC & credits Bilal's daily hisaab",
     request: {
       text: "Order 401 ke 40 hoodies ki stitching Bilal ne complete kar di, QC bhej rahe hain",
       audioS3Key: null,
@@ -62,7 +62,7 @@ export const DEMO_SCENARIOS: DemoScenarioTrigger[] = [
     station: "CUTTING",
     submittedBy: "Farhan",
     hasFixturePhoto: false,
-    impactPreview: "Flags cutting slowdown & drafts karigar shift HITL",
+    impactPreview: "Flags cutting slowdown & drafts karigar shift plan for approval",
     request: {
       text: "Kamran ko tez bukhar hai aaj shift pe nahi aaya, cutting line slow ho gayi hai",
       audioS3Key: null,

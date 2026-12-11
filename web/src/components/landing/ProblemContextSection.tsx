@@ -80,7 +80,7 @@ export function ProblemContextSection() {
   return (
     <section
       id="problem"
-      className="relative scroll-mt-18 overflow-x-clip border-b border-[#E2DFD7] bg-white/90 py-20 lg:flex lg:min-h-[100svh] lg:items-center lg:py-28"
+      className="relative scroll-mt-18 overflow-x-clip border-b border-[#E2DFD7] bg-white/75 py-20 lg:flex lg:min-h-[100svh] lg:items-center lg:py-28"
     >
       <LandingBackdrop variant="beforeAfter" />
       <div className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">

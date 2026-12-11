@@ -62,7 +62,7 @@ export function PriceCreepAlertsBanner({
             </p>
             {alerts.length > 1 && (
               <p className="mt-1 text-xs text-[#6B7280]">
-                + {alerts.length - 1} more supplier rate alert(s) logged in Raw Materials &amp; Stock.
+                + {alerts.length - 1} more supplier rate alert(s) logged in Inventory.
               </p>
             )}
           </div>
@@ -138,14 +138,14 @@ export function SupplierBillScannerCard({
         <div>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#065F46]">
             <Receipt className="h-4 w-4" />
-            <span>Supplier Bill OCR &amp; Price-Creep Radar</span>
+            <span>Supplier Bill Check &amp; Rate Alerts</span>
           </div>
           <h3 className="mt-1 text-lg font-semibold text-[#111827]">
             Snap Supplier Bill to Auto-Restock &amp; Catch Silent Price Hikes
           </h3>
           <p className="mt-0.5 text-sm text-[#4B5563]">
-            Upload a printed or handwritten supplier bill photo. Nova 2 Lite extracts items,
-            updates stock counts, and alerts if unit prices jump &ge;5%.
+            Upload a printed or handwritten supplier bill photo. Karkhana Pulse reads items,
+            updates inventory counts, and alerts if unit prices jump &ge;5%.
           </p>
         </div>
 
@@ -312,7 +312,7 @@ export function CashAdvanceAndShiftPanel({
         </h3>
         <p className="mt-0.5 text-sm text-[#4B5563]">
           Type in English or Roman Urdu — automatically deducted from the karigar&apos;s
-          payroll &amp; WhatsApp Pay Slip.
+          pay (hisaab) &amp; WhatsApp Pay Slip.
         </p>
 
         <form
@@ -375,23 +375,23 @@ export function CashAdvanceAndShiftPanel({
         )}
       </section>
 
-      {/* AWS Rekognition Selfie Shift Logs */}
+      {/* Selfie Shift Attendance Logs */}
       <section className="rounded-2xl border border-[#E2DFD7] bg-white p-5 shadow-2xs">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#065F46]">
           <ScanFace className="h-4 w-4" />
-          <span>AWS Rekognition Selfie Attendance</span>
+          <span>Selfie Shift Attendance</span>
         </div>
         <h3 className="mt-1 text-base font-semibold text-[#111827]">
           Verified On-Site Shifts &amp; Overtime
         </h3>
         <p className="mt-0.5 text-sm text-[#4B5563]">
-          Workers clock in/out with a 2-second selfie + browser GPS on the Floor App.
+          Karigars clock in/out with a 2-second selfie + GPS on the Karigar App.
         </p>
 
         {attendanceLogs.length === 0 ? (
           <div className="mt-4 rounded-xl border border-dashed border-[#D6D3C9] bg-[#F7F6F2] p-4 text-center text-sm text-[#4B5563]">
-            No selfie shifts logged yet. Open <strong>Floor App → Selfie Shift</strong> to test
-            live AWS Rekognition clock-in.
+            No selfie shifts logged yet. Open <strong>Karigar App → Selfie Shift</strong> to test
+            live selfie clock-in.
           </div>
         ) : (
           <ul className="mt-3 space-y-2">

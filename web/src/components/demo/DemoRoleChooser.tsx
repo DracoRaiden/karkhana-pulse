@@ -18,7 +18,7 @@ import { FloorQrModal } from "@/components/shared/FloorQrModal";
 const OWNER_BULLETS = [
   "Orders Board",
   "1-Tap Approvals",
-  "Wages & Stock",
+  "Wages & Inventory",
 ] as const;
 
 const FLOOR_BULLETS = [
@@ -32,7 +32,7 @@ export function DemoRoleChooser() {
   const [qrOpen, setQrOpen] = useState(false);
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-[#F7F6F2] text-[#111827]">
+    <div className="flex min-h-[100dvh] flex-col bg-transparent text-[#111827]">
       {/* Minimal Top Bar */}
       <header className="border-b border-[#E2DFD7]/80 bg-[#F7F6F2]/90 backdrop-blur-xs">
         <div className="mx-auto flex h-16 w-full max-w-[960px] items-center justify-between gap-4 px-4 sm:px-6">
@@ -98,8 +98,8 @@ export function DemoRoleChooser() {
                 Management Panel
               </h2>
               <p className="mt-2.5 text-base leading-relaxed text-[#374151]">
-                Track orders, approve AI rescue plans in 1 tap, and manage
-                karigar wages and fabric stock.
+                Track orders, approve rescue plans in 1 tap, and manage karigar
+                pay (hisaab) and fabric inventory.
               </p>
 
               <ul className="mt-6 flex flex-wrap gap-2">

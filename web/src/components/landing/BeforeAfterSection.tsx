@@ -183,7 +183,7 @@ export function BeforeAfterSection() {
     <section
       id="before-after"
       ref={sectionRef}
-      className="relative scroll-mt-18 flex min-h-[100dvh] flex-col justify-center overflow-x-clip border-b border-[#E2DFD7] bg-[#F7F6F2]/85 py-28 sm:py-36 lg:py-44"
+      className="relative scroll-mt-18 flex min-h-[100dvh] flex-col justify-center overflow-x-clip border-b border-[#E2DFD7] bg-[#F7F6F2]/60 py-28 sm:py-36 lg:py-44"
     >
       <LandingBackdrop variant="beforeAfter" />
       <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">

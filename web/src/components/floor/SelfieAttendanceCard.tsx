@@ -62,7 +62,7 @@ export function SelfieAttendanceCard({
           resolve(coords);
         },
         () => {
-          setGpsStatus("GPS permission skipped (continuing with Rekognition)");
+          setGpsStatus("GPS permission skipped (continuing with selfie check)");
           resolve(gpsCoords);
         },
         { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 },
@@ -122,7 +122,7 @@ export function SelfieAttendanceCard({
       <div className="rounded-2xl border border-[#E2DFD7] bg-white p-5 shadow-2xs">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#065F46]">
           <ScanFace className="h-4 w-4" />
-          <span>AWS Rekognition + Browser GPS</span>
+          <span>Selfie Face Check + GPS</span>
         </div>
         <h2 className="mt-1 text-lg font-bold text-[#111827]">
           2-Second Selfie Shift Clock-In / Out
@@ -206,7 +206,7 @@ export function SelfieAttendanceCard({
             )}
             <span>
               {busy
-                ? "Verifying with AWS Rekognition…"
+                ? "Verifying Selfie…"
                 : isClockedIn
                   ? `Take Selfie to Clock Out (${activeWorker?.name ?? "Karigar"})`
                   : `Take 2-Sec Selfie to Clock In (${activeWorker?.name ?? "Karigar"})`}
@@ -228,7 +228,7 @@ export function SelfieAttendanceCard({
           <div className="mt-2.5 flex flex-wrap gap-2 text-xs font-mono">
             <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[#065F46]">
               <UserCheck className="h-3.5 w-3.5" />
-              Rekognition: {lastClock.log.faceConfidence.toFixed(1)}%
+              Face Match: {lastClock.log.faceConfidence.toFixed(1)}%
             </span>
             {lastClock.log.shiftHours > 0 && (
               <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[#065F46]">
