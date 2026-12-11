@@ -38,6 +38,9 @@ python infra\scripts\phase1_verify.py
 
 # Phase 2 Live Multimodal AI Verification (.webm Opus STT + Defect Vision + WhatsApp/Parchi Bootstrap)
 python infra\scripts\phase2_verify.py
+
+# Phase 3 Live HITL, WebSocket Dedup, Token Purge & S3 Tamper-Proof Audit Verification
+python infra\scripts\phase3_verify.py
 ```
 
 ## Phase 2 Multimodal AWS AI Endpoints & Python SDK (`infra/aws_ai/`)

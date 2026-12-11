@@ -383,7 +383,7 @@ class KarkhanaCoreStack(Stack):
             runtime=_lambda.Runtime.PYTHON_3_12,
             handler="index.handler",
             code=_lambda.Code.from_asset(str(LAMBDAS_DIR / "hitl_register_token")),
-            memory_size=256,
+            memory_size=512,
             timeout=Duration.seconds(15),
             log_retention=logs.RetentionDays.ONE_WEEK,
             environment={
@@ -392,15 +392,55 @@ class KarkhanaCoreStack(Stack):
         )
         self.approvals_table.grant_read_write_data(self.hitl_register_token_fn)
 
-        hitl_asl = {
-            "Comment": "Karkhana Pulse Standard HITL Approval Workflow (Lambda .waitForTaskToken)",
-            "StartAt": "SettleInitialWrite",
-            "States": {
-                "SettleInitialWrite": {
-                    "Type": "Wait",
-                    "Seconds": 1,
-                    "Next": "WaitForOwnerApproval",
+        self.hitl_audit_commit_fn = _lambda.Function(
+            self,
+            "HitlAuditCommitFn",
+            function_name=f"karkhana-hitl-audit-commit-{stage_env}",
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            handler="index.handler",
+            code=_lambda.Code.from_asset(str(LAMBDAS_DIR / "hitl_audit_commit")),
+            memory_size=512,
+            timeout=Duration.seconds(60),
+            log_retention=logs.RetentionDays.ONE_WEEK,
+            environment={
+                "DDB_APPROVALS_TABLE": self.approvals_table.table_name,
+                "S3_MEDIA_BUCKET": self.media_bucket.bucket_name,
+            },
+        )
+        self.approvals_table.grant_read_write_data(self.hitl_audit_commit_fn)
+        self.hitl_audit_commit_fn.add_to_role_policy(
+            iam.PolicyStatement(
+                sid="WriteImmutableHitlAuditReceipts",
+                actions=["s3:PutObject"],
+                resources=[f"{self.media_bucket.bucket_arn}/audit/*"],
+            )
+        )
+
+        # Tamper-resistance: deny `s3:PutObject` under `audit/*` to every principal
+        # except `HitlAuditCommitFn`'s execution role (`s3:DeleteObject` remains allowed
+        # for stack cleanup / test teardown).
+        self.media_bucket.add_to_resource_policy(
+            iam.PolicyStatement(
+                sid="DenyAuditWritesExceptHitlCommitRole",
+                effect=iam.Effect.DENY,
+                principals=[iam.AnyPrincipal()],
+                actions=["s3:PutObject"],
+                resources=[f"{self.media_bucket.bucket_arn}/audit/*"],
+                conditions={
+                    "ArnNotEquals": {
+                        "aws:PrincipalArn": self.hitl_audit_commit_fn.role.role_arn,
+                    }
                 },
+            )
+        )
+
+        hitl_asl = {
+            "Comment": (
+                "Karkhana Pulse Phase 3 Standard HITL Workflow "
+                "(T+0 Lambda .waitForTaskToken + Dual Reject/Timeout Catch + Immutable S3 Audit)"
+            ),
+            "StartAt": "WaitForOwnerApproval",
+            "States": {
                 "WaitForOwnerApproval": {
                     "Type": "Task",
                     "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
@@ -414,65 +454,75 @@ class KarkhanaCoreStack(Stack):
                     },
                     "TimeoutSeconds": 86400,
                     "ResultPath": "$.callbackResult",
-                    "Next": "FinalizeApprovedDecision",
-                    "Catch": [
+                    "Next": "TagApprovedOutcome",
+                    "Retry": [
                         {
-                            "ErrorEquals": ["OwnerRejectedApproval"],
-                            "ResultPath": "$.rejectionError",
-                            "Next": "MarkRejectedDecision",
+                            "ErrorEquals": [
+                                "Lambda.ServiceException",
+                                "Lambda.AWSLambdaException",
+                                "Lambda.SdkClientException",
+                                "Lambda.TooManyRequestsException",
+                            ],
+                            "IntervalSeconds": 1,
+                            "MaxAttempts": 2,
+                            "BackoffRate": 2.0,
                         }
                     ],
+                    "Catch": [
+                        {
+                            "ErrorEquals": ["OwnerRejected", "OwnerRejectedApproval"],
+                            "ResultPath": "$.rejectionError",
+                            "Next": "TagRejectedOutcome",
+                        },
+                        {
+                            "ErrorEquals": ["States.Timeout"],
+                            "ResultPath": "$.timeoutError",
+                            "Next": "TagExpiredOutcome",
+                        },
+                    ],
                 },
-                "FinalizeApprovedDecision": {
+                "TagApprovedOutcome": {
+                    "Type": "Pass",
+                    "Parameters": {"outcome.$": "$.callbackResult.status"},
+                    "ResultPath": "$.auditMeta",
+                    "Next": "CommitAuditAndPurgeToken",
+                },
+                "TagRejectedOutcome": {
+                    "Type": "Pass",
+                    "Result": {"outcome": "REJECTED"},
+                    "ResultPath": "$.auditMeta",
+                    "Next": "CommitAuditAndPurgeToken",
+                },
+                "TagExpiredOutcome": {
+                    "Type": "Pass",
+                    "Result": {"outcome": "EXPIRED_AUTO_REJECTED"},
+                    "ResultPath": "$.auditMeta",
+                    "Next": "CommitAuditAndPurgeToken",
+                },
+                "CommitAuditAndPurgeToken": {
                     "Type": "Task",
-                    "Resource": "arn:aws:states:::dynamodb:updateItem",
+                    "Resource": "arn:aws:states:::lambda:invoke",
                     "Parameters": {
-                        "TableName": self.approvals_table.table_name,
-                        "Key": {
-                            "approvalId": {"S.$": "$.approvalId"},
-                        },
-                        "UpdateExpression": (
-                            "SET #st = :newStatus, resolvedAt = :resolvedAt REMOVE taskToken"
-                        ),
-                        "ExpressionAttributeNames": {
-                            "#st": "status",
-                        },
-                        "ExpressionAttributeValues": {
-                            ":newStatus": {"S.$": "$.callbackResult.status"},
-                            ":resolvedAt": {"S.$": "$.callbackResult.resolvedAt"},
+                        "FunctionName": self.hitl_audit_commit_fn.function_arn,
+                        "Payload": {
+                            "outcome.$": "$.auditMeta.outcome",
+                            "executionArn.$": "$$.Execution.Id",
+                            "executionName.$": "$$.Execution.Name",
+                            "state.$": "$",
                         },
                     },
-                    "ResultPath": None,
-                    "Next": "ApprovalWorkflowSucceeded",
+                    "ResultPath": "$.auditCommit",
+                    "Retry": [
+                        {
+                            "ErrorEquals": ["States.ALL"],
+                            "IntervalSeconds": 1,
+                            "MaxAttempts": 2,
+                            "BackoffRate": 2.0,
+                        }
+                    ],
+                    "Next": "ApprovalWorkflowComplete",
                 },
-                "MarkRejectedDecision": {
-                    "Type": "Task",
-                    "Resource": "arn:aws:states:::dynamodb:updateItem",
-                    "Parameters": {
-                        "TableName": self.approvals_table.table_name,
-                        "Key": {
-                            "approvalId": {"S.$": "$.approvalId"},
-                        },
-                        "UpdateExpression": (
-                            "SET #st = :rejectedStatus, "
-                            "resolvedAt = if_not_exists(resolvedAt, :enteredAt) "
-                            "REMOVE taskToken"
-                        ),
-                        "ExpressionAttributeNames": {
-                            "#st": "status",
-                        },
-                        "ExpressionAttributeValues": {
-                            ":rejectedStatus": {"S": "REJECTED"},
-                            ":enteredAt": {"S.$": "$$.State.EnteredTime"},
-                        },
-                    },
-                    "ResultPath": None,
-                    "Next": "ApprovalWorkflowRejected",
-                },
-                "ApprovalWorkflowSucceeded": {
-                    "Type": "Succeed",
-                },
-                "ApprovalWorkflowRejected": {
+                "ApprovalWorkflowComplete": {
                     "Type": "Succeed",
                 },
             },
@@ -487,6 +537,7 @@ class KarkhanaCoreStack(Stack):
             timeout=Duration.hours(24),
         )
         self.hitl_register_token_fn.grant_invoke(self.hitl_state_machine)
+        self.hitl_audit_commit_fn.grant_invoke(self.hitl_state_machine)
         self.approvals_table.grant_read_write_data(self.hitl_state_machine)
 
         # ---------------------------------------------------------------------

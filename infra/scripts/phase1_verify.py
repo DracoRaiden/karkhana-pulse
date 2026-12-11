@@ -177,6 +177,7 @@ def main() -> None:
             "fixCostPkr": 1680,
             "pkrProtected": 45000,
             "netPkrSaved": 43320,
+            "standaloneVerify": True,
             "proposedPayload": {
                 "fromOrderCode": "ORD-405",
                 "toOrderCode": test_order_code,

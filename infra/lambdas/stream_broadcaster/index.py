@@ -100,14 +100,23 @@ def _classify_delta(
         return ("FLOOR_EVENT_LOGGED", new_item)
 
     if table_name == APPROVALS_TABLE_NAME:
-        # Ignore internal-only writes where public projection did not change (e.g. pure taskToken touch)
-        if event_name == "MODIFY" and new_item == old_item:
-            return None
+        # Emit strictly on state transitions so token registration, repeated saves,
+        # and post-decision audit-archive updates never produce duplicate WS frames:
+        #   1) APPROVAL_RESOLVED: status transitions into a terminal state for the first time.
+        #   2) APPROVAL_CREATED: full card (`draftMessageRomanUrdu` or `standaloneVerify`)
+        #      first appears while PENDING (partial token-registration stubs are skipped).
         new_status = str(new_item.get("status", "PENDING")).upper()
         old_status = str(old_item.get("status", "")).upper()
-        if new_status in {"APPROVED", "EDITED_APPROVED", "REJECTED"} and new_status != old_status:
-            return ("APPROVAL_RESOLVED", new_item)
-        return ("APPROVAL_CREATED", new_item)
+        if new_status in {"APPROVED", "EDITED_APPROVED", "REJECTED"}:
+            if new_status != old_status:
+                return ("APPROVAL_RESOLVED", new_item)
+            return None
+
+        new_ready = bool(new_item.get("draftMessageRomanUrdu") or new_item.get("standaloneVerify"))
+        old_ready = bool(old_item.get("draftMessageRomanUrdu") or old_item.get("standaloneVerify"))
+        if new_status == "PENDING" and new_ready and not old_ready:
+            return ("APPROVAL_CREATED", new_item)
+        return None
 
     return None
 
