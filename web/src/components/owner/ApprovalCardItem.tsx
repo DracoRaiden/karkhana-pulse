@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Check,
   CheckCircle2,
@@ -28,6 +29,15 @@ import {
   resolveMediaUrl,
   truncateExecutionArn,
 } from "@/lib/format";
+import {
+  AnimatedSegmentedControl,
+  type SegmentedOption,
+} from "@/components/motion/AnimatedSegmentedControl";
+
+const DRAFT_LANG_OPTIONS: readonly SegmentedOption<"romanUrdu" | "en">[] = [
+  { value: "romanUrdu", label: "Roman Urdu" },
+  { value: "en", label: "English" },
+];
 
 const ACTION_TYPE_META: Record<
   ApprovalActionType,
@@ -39,22 +49,22 @@ const ACTION_TYPE_META: Record<
 > = {
   OVERTIME_REASSIGN: {
     label: "Overtime & Reassign",
-    badgeClass: "border-indigo-200 bg-indigo-50 text-indigo-700",
+    badgeClass: "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]",
     icon: Users,
   },
   SUPPLIER_PO: {
     label: "Supplier PO",
-    badgeClass: "border-amber-200 bg-amber-50 text-amber-800",
+    badgeClass: "border-[#FDE68A] bg-[#FEF3C7] text-[#B45309]",
     icon: PackagePlus,
   },
   BUYER_DELAY_NOTICE: {
     label: "Buyer Notice",
-    badgeClass: "border-rose-200 bg-rose-50 text-rose-700",
+    badgeClass: "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]",
     icon: Mail,
   },
   WORKER_WAGE_REVIEW: {
     label: "Wage Review",
-    badgeClass: "border-slate-200 bg-slate-100 text-slate-700",
+    badgeClass: "border-[#E2DFD7] bg-[#F7F6F2] text-[#374151]",
     icon: Wallet,
   },
 };
@@ -77,6 +87,7 @@ export function ApprovalCardItem({
   onOpenAwsAudit,
   onImageClick,
 }: ApprovalCardItemProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [lang, setLang] = useState<"en" | "romanUrdu">("romanUrdu");
   const [isEditing, setIsEditing] = useState(false);
   const [editedText, setEditedText] = useState(card.draftMessageRomanUrdu);
@@ -140,18 +151,18 @@ export function ApprovalCardItem({
     card.status === "APPROVED"
       ? {
           label: "Approved",
-          cls: "border-emerald-200 bg-emerald-50 text-emerald-700",
+          cls: "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]",
           icon: CheckCircle2,
         }
       : card.status === "EDITED_APPROVED"
         ? {
             label: "Edited & Approved",
-            cls: "border-emerald-200 bg-emerald-50 text-emerald-700",
+            cls: "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]",
             icon: CheckCircle2,
           }
         : {
             label: "Rejected",
-            cls: "border-slate-200 bg-slate-100 text-slate-600",
+            cls: "border-[#E2DFD7] bg-[#F7F6F2] text-[#4B5563]",
             icon: XCircle,
           };
   const ResolvedIcon = resolvedBadge.icon;
@@ -159,76 +170,70 @@ export function ApprovalCardItem({
   return (
     <article
       ref={cardRef}
-      className={`rounded-2xl border bg-white p-4 shadow-2xs transition-all ${
+      className={`rounded-2xl border bg-white p-5 shadow-xs transition-all ${
         highlighted
-          ? "border-amber-400 ring-2 ring-amber-400/35"
-          : "border-slate-200"
+          ? "border-[#B45309] ring-2 ring-[#B45309]/25"
+          : "border-[#E2DFD7]"
       }`}
     >
-      {/* Top Row: Action Type + Order Code + Resolution Status */}
+      {/* Top Row: Action Type + Order Code */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold ${actionMeta.badgeClass}`}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-sm font-semibold ${actionMeta.badgeClass}`}
           >
-            <ActionIcon className="h-3 w-3" />
-            {actionMeta.label}
+            <ActionIcon className="h-4 w-4" />
+            <span>{actionMeta.label}</span>
           </span>
           {card.orderCode && (
-            <span className="rounded-md bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+            <span className="rounded-lg bg-[#111827] px-2.5 py-1 font-mono text-sm font-bold text-white">
               {card.orderCode}
             </span>
           )}
         </div>
 
         {isPending ? (
-          <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+          <span className="font-mono text-sm text-[#4B5563] tabular-nums">
             {formatTimePkt(card.createdAt)}
           </span>
         ) : (
           <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${resolvedBadge.cls}`}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-sm font-semibold ${resolvedBadge.cls}`}
           >
-            <ResolvedIcon className="h-3 w-3" />
-            {resolvedBadge.label}
+            <ResolvedIcon className="h-4 w-4" />
+            <span>{resolvedBadge.label}</span>
           </span>
         )}
       </div>
 
       {/* Title & Summary */}
-      <h3 className="mt-2.5 text-sm font-bold leading-snug text-slate-900">
+      <h3 className="mt-3 text-lg font-bold leading-snug text-[#111827]">
         {card.title}
       </h3>
-      <p className="mt-1 text-xs leading-relaxed text-slate-600">
+      <p className="mt-1.5 text-base leading-relaxed text-[#374151]">
         {card.contextSummary}
       </p>
 
-      {/* Rupee Impact Strip (3 compact columns) */}
+      {/* Rupee Impact Strip */}
       {showRupeeStrip && (
-        <div className="mt-3 grid grid-cols-3 divide-x divide-slate-200/80 rounded-xl border border-slate-200/90 bg-slate-50/80 py-2 text-center">
-          <div className="min-w-0 px-1.5 sm:px-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-              Fix Cost
-            </p>
-            <p className="mt-0.5 truncate font-mono text-[11px] font-bold text-slate-800 tabular-nums sm:text-xs">
+        <div className="mt-4 grid grid-cols-3 divide-x divide-[#E2DFD7] rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] py-3 text-center">
+          <div className="min-w-0 px-2">
+            <p className="text-sm font-medium text-[#4B5563]">Fix Cost</p>
+            <p className="mt-0.5 truncate font-mono text-sm font-bold text-[#111827] tabular-nums sm:text-base">
               {formatPkr(card.fixCostPkr)}
             </p>
           </div>
-          <div className="min-w-0 px-1.5 sm:px-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-              Protected
-            </p>
-            <p className="mt-0.5 truncate font-mono text-[11px] font-bold text-slate-900 tabular-nums sm:text-xs">
+          <div className="min-w-0 px-2">
+            <p className="text-sm font-medium text-[#4B5563]">Protected</p>
+            <p className="mt-0.5 truncate font-mono text-sm font-bold text-[#111827] tabular-nums sm:text-base">
               {formatPkr(card.pkrProtected)}
             </p>
           </div>
-          <div className="min-w-0 px-1.5 sm:px-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
-              Net Saved
-            </p>
+          <div className="min-w-0 px-2">
+            <p className="text-sm font-semibold text-[#047857]">Net Saved</p>
             <p
-              className={`mt-0.5 truncate font-mono text-[11px] font-extrabold tabular-nums sm:text-xs ${
-                card.netPkrSaved > 0 ? "text-emerald-700" : "text-slate-700"
+              className={`mt-0.5 truncate font-mono text-sm font-extrabold tabular-nums sm:text-base ${
+                card.netPkrSaved > 0 ? "text-[#047857]" : "text-[#374151]"
               }`}
             >
               {formatPkr(card.netPkrSaved)}
@@ -247,82 +252,59 @@ export function ApprovalCardItem({
               `Defect evidence · ${card.orderCode ?? card.approvalId}`,
             )
           }
-          className="group mt-3 flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-2 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 cursor-pointer"
+          className="group mt-4 flex w-full items-center gap-3.5 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-2.5 text-left transition-colors hover:border-[#065F46]/40 cursor-pointer"
         >
-          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200">
+          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#E2DFD7]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={previewUrl}
               alt={`Evidence for ${card.orderCode ?? card.approvalId}`}
               className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
             />
-            <span className="absolute right-1 bottom-1 rounded bg-slate-900/75 p-0.5 text-white">
-              <ZoomIn className="h-2.5 w-2.5" />
+            <span className="absolute right-1 bottom-1 rounded bg-[#111827]/80 p-1 text-white">
+              <ZoomIn className="h-3.5 w-3.5" />
             </span>
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold text-slate-800">
+            <p className="text-sm font-bold text-[#111827]">
               Floor Defect Evidence Attached
             </p>
-            <p className="mt-0.5 text-[10px] text-slate-500">
-              Click to inspect full-size photo · Multimodal QC pipeline
+            <p className="mt-0.5 text-sm text-[#4B5563]">
+              Tap to inspect full-size photo
             </p>
           </div>
         </button>
       )}
 
       {/* Bilingual Draft Viewer & Inline Editor */}
-      <div className="mt-3 rounded-xl border border-slate-200/90 bg-slate-50/60 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <div
-            role="tablist"
-            aria-label="Draft language"
-            className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={lang === "romanUrdu"}
-              onClick={() => handleSwitchLang("romanUrdu")}
-              className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
-                lang === "romanUrdu"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Roman Urdu
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={lang === "en"}
-              onClick={() => handleSwitchLang("en")}
-              className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
-                lang === "en"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              English
-            </button>
-          </div>
+      <div className="mt-4 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <AnimatedSegmentedControl
+            options={DRAFT_LANG_OPTIONS}
+            value={lang}
+            onChange={handleSwitchLang}
+            layoutId={`approval-lang-pill-${card.approvalId}`}
+            ariaLabel="Draft language"
+            className="rounded-xl border border-[#E2DFD7] bg-white p-1"
+            buttonClassName="min-h-9 rounded-lg px-3 py-1 text-sm font-semibold"
+          />
 
           {isPending && (
             <button
               type="button"
               onClick={handleToggleEdit}
               disabled={submittingDecision !== null}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-indigo-700 transition-colors hover:bg-indigo-50 cursor-pointer disabled:opacity-50"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[#065F46] transition-colors hover:bg-[#ECFDF5] cursor-pointer disabled:opacity-50"
             >
               {isEditing ? (
                 <>
-                  <X className="h-3 w-3" />
-                  Cancel edit
+                  <X className="h-4 w-4" />
+                  <span>Cancel</span>
                 </>
               ) : (
                 <>
-                  <Edit3 className="h-3 w-3" />
-                  Edit draft
+                  <Edit3 className="h-4 w-4" />
+                  <span>Edit draft</span>
                 </>
               )}
             </button>
@@ -331,79 +313,89 @@ export function ApprovalCardItem({
 
         {isEditing && isPending ? (
           <textarea
-            rows={3}
+            rows={4}
             value={editedText}
             onChange={(e) => setEditedText(e.target.value)}
-            className="mt-2 w-full resize-none rounded-lg border border-indigo-300 bg-white p-2.5 text-xs leading-relaxed text-slate-900 focus:border-indigo-500 focus:outline-none"
+            className="mt-3 w-full resize-none rounded-xl border border-[#065F46] bg-white p-3 text-base leading-relaxed text-[#111827] focus:outline-none"
           />
         ) : (
-          <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">
-            {activeDraft}
-          </p>
+          <AnimatePresence mode="wait">
+            <motion.p
+              key={lang}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16 }}
+              className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-[#111827]"
+            >
+              {activeDraft}
+            </motion.p>
+          </AnimatePresence>
         )}
       </div>
 
       {/* Action Footer (Pending Cards Only) */}
       {isPending && (
-        <div className="mt-3.5 flex items-center gap-2">
-          <button
+        <div className="mt-4 flex items-center gap-2.5">
+          <motion.button
             type="button"
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
             disabled={submittingDecision !== null}
             onClick={() => handleAction(isEditing ? "EDIT_APPROVE" : "APPROVE")}
-            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#065F46] px-4 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             {submittingDecision === "APPROVE" ||
             submittingDecision === "EDIT_APPROVE" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-5 w-5 animate-spin" />
             ) : (
-              <Check className="h-3.5 w-3.5" />
+              <Check className="h-5 w-5" />
             )}
             <span>{isEditing ? "Save & Approve" : "Approve"}</span>
-          </button>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
             disabled={submittingDecision !== null}
             onClick={() => handleAction("REJECT")}
-            className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+            className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[#E2DFD7] bg-white px-4 text-base font-semibold text-[#374151] transition-colors hover:border-[#CFCBC0] hover:bg-[#F7F6F2] hover:text-[#111827] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             {submittingDecision === "REJECT" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" />
             )}
             <span>Reject</span>
-          </button>
+          </motion.button>
         </div>
       )}
 
       {/* AWS Step Functions Execution ARN & Proof Modal Trigger */}
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[10px] text-slate-400">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EFECE4] pt-3.5 text-sm">
         <button
           type="button"
           onClick={() => onOpenAwsAudit?.(card)}
-          className="inline-flex max-w-[74%] items-center gap-1 truncate rounded-md bg-slate-50 px-2 py-1 font-mono text-slate-600 ring-1 ring-slate-200/80 transition-colors hover:bg-indigo-50 hover:text-indigo-700 hover:ring-indigo-200 cursor-pointer"
+          className="inline-flex min-h-10 max-w-full items-center gap-1.5 truncate rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] px-3 font-mono text-sm text-[#374151] transition-colors hover:border-[#065F46]/40 hover:bg-[#ECFDF5] hover:text-[#065F46] cursor-pointer"
           title={
             card.stepFunctionExecutionArn ??
             "Inspect AWS Step Functions execution proof & audit trail"
           }
         >
-          <Cpu className="h-3 w-3 shrink-0 text-indigo-500" />
-          <span className="font-sans text-[10px] font-bold text-indigo-700">
-            AWS Proof
-          </span>
-          <span className="text-slate-300">·</span>
+          <Cpu className="h-4 w-4 shrink-0 text-[#065F46]" />
+          <span className="font-sans font-bold text-[#065F46]">AWS Proof</span>
+          <span className="text-[#CFCBC0]">·</span>
           <span className="truncate">
             {arnLabel ?? "sfn:local-hitl-gate"}
           </span>
-          <ExternalLink className="h-2.5 w-2.5 shrink-0 text-slate-400" />
+          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
         </button>
+
         {card.resolvedAt ? (
-          <span className="shrink-0 font-mono tabular-nums">
+          <span className="shrink-0 font-mono text-sm text-[#4B5563] tabular-nums">
             Resolved {formatTimePkt(card.resolvedAt)}
           </span>
         ) : (
-          <span className="shrink-0 font-medium text-amber-600">
+          <span className="shrink-0 font-semibold text-[#B45309]">
             Awaiting sign-off
           </span>
         )}

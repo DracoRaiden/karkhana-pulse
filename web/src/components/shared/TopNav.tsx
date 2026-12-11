@@ -1,48 +1,40 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import {
   Activity,
   Check,
+  ChevronDown,
+  Compass,
   Copy,
   ExternalLink,
+  Home,
   LayoutDashboard,
+  Menu,
   QrCode,
   RotateCcw,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   X,
 } from "lucide-react";
 import { useWorkshopSync } from "@/hooks/useWorkshopSync";
 
-const NAV_ITEMS = [
-  { href: "/", label: "Overview", shortLabel: "Overview", icon: Sparkles },
-  {
-    href: "/owner",
-    label: "Owner Control",
-    shortLabel: "Owner",
-    icon: LayoutDashboard,
-  },
-  {
-    href: "/floor",
-    label: "Floor Master",
-    shortLabel: "Floor",
-    icon: Smartphone,
-  },
-] as const;
-
 export function TopNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const { connectionStatus, isResetting, resetDemo, state } = useWorkshopSync();
 
   const [qrOpen, setQrOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [floorUrl, setFloorUrl] = useState("/floor");
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [justReset, setJustReset] = useState(false);
+
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -55,19 +47,60 @@ export function TopNav() {
   }, []);
 
   useEffect(() => {
-    if (!qrOpen) return;
+    setMobileMenuOpen(false);
+    setMoreOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onClickOutside = (e: MouseEvent) => {
+      if (
+        moreMenuRef.current &&
+        !moreMenuRef.current.contains(e.target as Node)
+      ) {
+        setMoreOpen(false);
+      }
+    };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setQrOpen(false);
+      if (e.key === "Escape") setMoreOpen(false);
+    };
+    document.addEventListener("mousedown", onClickOutside);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onClickOutside);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [moreOpen]);
+
+  useEffect(() => {
+    if (!qrOpen && !mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setQrOpen(false);
+        setMobileMenuOpen(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [qrOpen]);
+  }, [qrOpen, mobileMenuOpen]);
 
   const handleReset = async () => {
+    setMoreOpen(false);
+    setMobileMenuOpen(false);
     const ok = await resetDemo();
     if (ok) {
       setJustReset(true);
       setTimeout(() => setJustReset(false), 2200);
+    }
+  };
+
+  const handleGuideMe = () => {
+    setMoreOpen(false);
+    setMobileMenuOpen(false);
+    if (pathname?.startsWith("/owner")) {
+      window.dispatchEvent(new CustomEvent("karkhana:open-guide"));
+    } else {
+      router.push("/owner?tour=start");
     }
   };
 
@@ -77,275 +110,426 @@ export function TopNav() {
       setCopiedUrl(true);
       setTimeout(() => setCopiedUrl(false), 2000);
     } catch {
-      // Clipboard unavailable on insecure origin
+      // Clipboard unavailable on non-HTTPS origin
     }
   };
 
   const pendingCount = state?.pendingApprovals.length ?? 0;
+  const isOwner = pathname?.startsWith("/owner");
+  const isFloor = pathname?.startsWith("/floor");
 
   const statusMeta =
     connectionStatus === "connected"
       ? {
-          dotClass: "bg-emerald-500",
-          ringClass: "bg-emerald-400/40",
+          dotClass: "bg-[#047857]",
+          ringClass: "bg-[#10B981]/40",
           label: "Live Sync",
-          textClass: "text-emerald-700",
-          pillClass: "border-emerald-200/80 bg-emerald-50/70",
+          textClass: "text-[#047857]",
+          pillClass: "border-[#A7F3D0] bg-[#ECFDF5]",
         }
       : connectionStatus === "polling"
         ? {
-            dotClass: "bg-amber-500",
-            ringClass: "bg-amber-400/40",
+            dotClass: "bg-[#B45309]",
+            ringClass: "bg-[#F59E0B]/40",
             label: "Auto-Sync",
-            textClass: "text-amber-700",
-            pillClass: "border-amber-200/80 bg-amber-50/70",
+            textClass: "text-[#B45309]",
+            pillClass: "border-[#FDE68A] bg-[#FEF3C7]",
           }
         : {
-            dotClass: "bg-amber-500 animate-pulse",
-            ringClass: "bg-amber-400/30",
-            label: "Reconnecting",
-            textClass: "text-amber-700",
-            pillClass: "border-amber-200/80 bg-amber-50/70",
+            dotClass: "bg-[#B45309] animate-pulse",
+            ringClass: "bg-[#F59E0B]/30",
+            label: "Syncing",
+            textClass: "text-[#B45309]",
+            pillClass: "border-[#FDE68A] bg-[#FEF3C7]",
           };
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
-        <div className="mx-auto flex h-15 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6">
-          {/* Left: Brand + Responsible Design Synthetic Data Pill */}
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3.5">
+      {/* Calm Synthetic Data Micro-Strip */}
+      <div className="border-b border-[#E2DFD7] bg-[#EFECE4] px-4 py-1.5 text-center text-sm font-medium text-[#374151]">
+        <div className="mx-auto flex max-w-[1400px] items-center justify-center gap-2">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-[#065F46]" />
+          <span className="truncate">
+            Synthetic Demo Data · Al-Faisal Stitching Unit
+          </span>
+        </div>
+      </div>
+
+      {/* Main Operational Header */}
+      <header className="sticky top-0 z-40 border-b border-[#E2DFD7] bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90">
+        <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Left: Brand Mark */}
+          <Link
+            href="/"
+            className="group flex min-h-12 shrink-0 items-center gap-2.5 focus:outline-none"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#065F46] text-white shadow-xs transition-transform group-hover:scale-[1.03]">
+              <Activity className="h-5 w-5 text-[#A7F3D0]" strokeWidth={2.4} />
+            </span>
+            <span className="text-base font-bold tracking-tight text-[#111827] sm:text-lg">
+              Karkhana{" "}
+              <span className="font-semibold text-[#065F46]">Pulse</span>
+            </span>
+          </Link>
+
+          {/* Center: Clean 2-Pill Workspace Switcher (Desktop >= md) */}
+          <nav
+            aria-label="Workspace switcher"
+            className="hidden items-center gap-1 rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-1 md:flex"
+          >
             <Link
-              href="/"
-              className="group flex shrink-0 items-center gap-2.5 focus:outline-none"
+              href="/owner"
+              className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all ${
+                isOwner
+                  ? "bg-white text-[#111827] shadow-xs ring-1 ring-[#E2DFD7]"
+                  : "text-[#374151] hover:bg-white/70 hover:text-[#111827]"
+              }`}
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white shadow-xs transition-transform group-hover:scale-[1.02]">
-                <Activity className="h-4 w-4 text-emerald-400" strokeWidth={2.4} />
-              </span>
-              <span className="text-[15px] font-bold tracking-tight text-slate-900">
-                Karkhana <span className="text-slate-500 font-semibold">Pulse</span>
-              </span>
+              <LayoutDashboard className="h-4 w-4 text-[#065F46]" />
+              <span>Owner Control</span>
+              {pendingCount > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#B45309] px-1.5 font-mono text-xs font-bold text-white tabular-nums">
+                  {pendingCount}
+                </span>
+              )}
             </Link>
 
-            <div
-              className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 md:inline-flex"
-              title="All workshop records, phone numbers, and PKR ledgers are synthetic demo data."
+            <Link
+              href="/floor"
+              className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all ${
+                isFloor
+                  ? "bg-white text-[#111827] shadow-xs ring-1 ring-[#E2DFD7]"
+                  : "text-[#374151] hover:bg-white/70 hover:text-[#111827]"
+              }`}
             >
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-              <span className="truncate">
-                Synthetic Data · Al-Faisal Stitching Unit
-              </span>
-            </div>
-          </div>
-
-          {/* Center: Route Switcher (Desktop) */}
-          <nav
-            aria-label="Primary navigation"
-            className="hidden items-center gap-1 rounded-xl border border-slate-200/90 bg-slate-50/90 p-1 lg:flex"
-          >
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active =
-                item.href === "/"
-                  ? pathname === "/"
-                  : pathname?.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                    active
-                      ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/80"
-                      : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{item.label}</span>
-                  {item.href === "/owner" && pendingCount > 0 && (
-                    <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 font-mono text-[10px] font-bold text-white tabular-nums">
-                      {pendingCount}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
+              <Smartphone className="h-4 w-4 text-[#065F46]" />
+              <span>Floor App</span>
+            </Link>
           </nav>
 
-          {/* Right: Live WS Status + Floor QR + Reset Demo */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Right: Live Sync + Floor QR + More (Desktop >= md) */}
+          <div className="hidden shrink-0 items-center gap-2 md:flex">
             <div
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${statusMeta.pillClass} ${statusMeta.textClass}`}
-              title={`WebSocket status: ${connectionStatus}`}
+              className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold ${statusMeta.pillClass} ${statusMeta.textClass}`}
+              title={`Real-time sync status: ${connectionStatus}`}
             >
-              <span className="relative flex h-2 w-2">
+              <span className="relative flex h-2.5 w-2.5">
                 {connectionStatus === "connected" && (
                   <span
                     className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${statusMeta.ringClass}`}
                   />
                 )}
                 <span
-                  className={`relative inline-flex h-2 w-2 rounded-full ${statusMeta.dotClass}`}
+                  className={`relative inline-flex h-2.5 w-2.5 rounded-full ${statusMeta.dotClass}`}
                 />
               </span>
-              <span className="hidden sm:inline">{statusMeta.label}</span>
+              <span>{statusMeta.label}</span>
             </div>
 
             <button
               type="button"
               onClick={() => setQrOpen(true)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
-              title="Show scannable Floor Master QR code"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm font-semibold text-[#111827] transition-colors hover:border-[#CFCBC0] hover:bg-[#F7F6F2] cursor-pointer"
             >
-              <QrCode className="h-3.5 w-3.5 text-slate-600" />
-              <span className="hidden sm:inline">Floor QR</span>
+              <QrCode className="h-4 w-4 text-[#065F46]" />
+              <span>Floor QR</span>
             </button>
+
+            {/* More Utility Dropdown (Guide Me + Reset Demo) */}
+            <div ref={moreMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMoreOpen((v) => !v)}
+                aria-expanded={moreOpen}
+                aria-haspopup="menu"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm font-semibold text-[#111827] transition-colors hover:border-[#CFCBC0] hover:bg-[#F7F6F2] cursor-pointer"
+              >
+                <span>More</span>
+                <ChevronDown
+                  className={`h-4 w-4 text-[#4B5563] transition-transform ${
+                    moreOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {moreOpen && (
+                <div
+                  role="menu"
+                  className="animate-fade-up absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-[#E2DFD7] bg-white p-1.5 shadow-xl shadow-[#111827]/10"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleGuideMe}
+                    className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold text-[#111827] transition-colors hover:bg-[#ECFDF5] hover:text-[#065F46] cursor-pointer"
+                  >
+                    <Compass className="h-4 w-4 text-[#065F46]" />
+                    <span>Guide Me (3-Step Tour)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleReset}
+                    disabled={isResetting}
+                    className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold text-[#111827] transition-colors hover:bg-[#F7F6F2] disabled:opacity-60 cursor-pointer"
+                  >
+                    {justReset ? (
+                      <Check className="h-4 w-4 text-[#047857]" />
+                    ) : (
+                      <RotateCcw
+                        className={`h-4 w-4 text-[#4B5563] ${
+                          isResetting ? "animate-spin" : ""
+                        }`}
+                      />
+                    )}
+                    <span>
+                      {justReset
+                        ? "Demo Restored"
+                        : isResetting
+                          ? "Resetting…"
+                          : "Reset Demo Data"}
+                    </span>
+                  </button>
+
+                  <div className="my-1 border-t border-[#E2DFD7]" />
+
+                  <Link
+                    href="/"
+                    role="menuitem"
+                    onClick={() => setMoreOpen(false)}
+                    className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-medium text-[#374151] transition-colors hover:bg-[#F7F6F2] hover:text-[#111827]"
+                  >
+                    <Home className="h-4 w-4 text-[#4B5563]" />
+                    <span>Back to Overview</span>
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Mobile Controls (< md): Live Dot + Clean Drawer Button (Zero Wrapping) */}
+          <div className="flex items-center gap-2 md:hidden">
+            <div
+              className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold ${statusMeta.pillClass} ${statusMeta.textClass}`}
+            >
+              <span className={`h-2 w-2 rounded-full ${statusMeta.dotClass}`} />
+              <span>{connectionStatus === "connected" ? "Live" : "Sync"}</span>
+            </div>
 
             <button
               type="button"
-              onClick={handleReset}
-              disabled={isResetting}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
-                justReset
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-              }`}
-              title="Restore seed demo state"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[#E2DFD7] bg-white text-[#111827] transition-colors hover:bg-[#F7F6F2] cursor-pointer"
             >
-              {justReset ? (
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
-              ) : (
-                <RotateCcw
-                  className={`h-3.5 w-3.5 text-slate-600 ${
-                    isResetting ? "animate-spin" : ""
-                  }`}
-                />
-              )}
-              <span className="hidden sm:inline">
-                {justReset ? "Reset" : isResetting ? "Resetting…" : "Reset Demo"}
-              </span>
+              <Menu className="h-5 w-5" />
             </button>
           </div>
         </div>
-
-        {/* Mobile Secondary Strip: Synthetic Data Badge + Compact Route Switcher */}
-        <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-3 py-1.5 lg:hidden">
-          <div className="flex min-w-0 items-center gap-1 text-[10px] font-medium text-slate-600 md:hidden">
-            <ShieldCheck className="h-3 w-3 shrink-0 text-slate-500" />
-            <span className="truncate">
-              Synthetic Data · Al-Faisal Stitching Unit
-            </span>
-          </div>
-          <nav
-            aria-label="Mobile navigation"
-            className="ml-auto flex shrink-0 items-center gap-1"
-          >
-            {NAV_ITEMS.map((item) => {
-              const active =
-                item.href === "/"
-                  ? pathname === "/"
-                  : pathname?.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
-                    active
-                      ? "bg-slate-900 text-white"
-                      : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
-                  }`}
-                >
-                  <span>{item.shortLabel}</span>
-                  {item.href === "/owner" && pendingCount > 0 && (
-                    <span className="inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-500 px-1 font-mono text-[9px] font-bold text-white tabular-nums">
-                      {pendingCount}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
       </header>
+
+      {/* Mobile Navigation Drawer (< md) */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-[#111827]/45 backdrop-blur-[2px] md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile menu"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            className="animate-drawer-in flex h-full w-full max-w-[320px] flex-col border-l border-[#E2DFD7] bg-[#F7F6F2] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#E2DFD7] bg-white px-5 py-4">
+              <span className="text-base font-bold text-[#111827]">
+                Karkhana Pulse
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close menu"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-[#374151] hover:bg-[#F7F6F2] cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-2 p-4">
+              <p className="px-2 pb-1 text-sm font-semibold text-[#4B5563]">
+                Switch Workspace
+              </p>
+
+              <Link
+                href="/owner"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex min-h-12 items-center justify-between rounded-xl border px-4 text-base font-semibold transition-colors ${
+                  isOwner
+                    ? "border-[#065F46] bg-[#065F46] text-white"
+                    : "border-[#E2DFD7] bg-white text-[#111827]"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <LayoutDashboard className="h-5 w-5" />
+                  <span>Owner Control</span>
+                </span>
+                {pendingCount > 0 && (
+                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#B45309] px-2 font-mono text-sm font-bold text-white tabular-nums">
+                    {pendingCount}
+                  </span>
+                )}
+              </Link>
+
+              <Link
+                href="/floor"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-4 text-base font-semibold transition-colors ${
+                  isFloor
+                    ? "border-[#065F46] bg-[#065F46] text-white"
+                    : "border-[#E2DFD7] bg-white text-[#111827]"
+                }`}
+              >
+                <Smartphone className="h-5 w-5" />
+                <span>Floor Master App</span>
+              </Link>
+
+              <div className="my-3 border-t border-[#E2DFD7]" />
+
+              <p className="px-2 pb-1 text-sm font-semibold text-[#4B5563]">
+                Demo Controls
+              </p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setQrOpen(true);
+                }}
+                className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-[#E2DFD7] bg-white px-4 text-left text-base font-semibold text-[#111827] cursor-pointer"
+              >
+                <QrCode className="h-5 w-5 text-[#065F46]" />
+                <span>Show Floor Phone QR</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleGuideMe}
+                className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-[#E2DFD7] bg-white px-4 text-left text-base font-semibold text-[#111827] cursor-pointer"
+              >
+                <Compass className="h-5 w-5 text-[#065F46]" />
+                <span>Guide Me (3-Step Demo)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleReset}
+                disabled={isResetting}
+                className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-[#E2DFD7] bg-white px-4 text-left text-base font-semibold text-[#111827] disabled:opacity-60 cursor-pointer"
+              >
+                <RotateCcw
+                  className={`h-5 w-5 text-[#4B5563] ${
+                    isResetting ? "animate-spin" : ""
+                  }`}
+                />
+                <span>
+                  {isResetting ? "Resetting Demo…" : "Reset Demo Data"}
+                </span>
+              </button>
+
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex min-h-12 w-full items-center gap-2.5 rounded-xl px-4 text-base font-medium text-[#374151] hover:bg-white"
+              >
+                <Home className="h-5 w-5 text-[#4B5563]" />
+                <span>Back to Product Overview</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Floor QR Code Modal */}
       {qrOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111827]/50 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="floor-qr-title"
           onClick={() => setQrOpen(false)}
         >
           <div
-            className="animate-fade-up w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
+            className="animate-fade-up w-full max-w-md rounded-2xl border border-[#E2DFD7] bg-white p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
-                  Judge & Floor Access
+                <p className="text-sm font-semibold text-[#065F46]">
+                  Mobile Floor Access
                 </p>
                 <h2
                   id="floor-qr-title"
-                  className="mt-0.5 text-lg font-bold tracking-tight text-slate-900"
+                  className="mt-1 text-xl font-bold tracking-tight text-[#111827]"
                 >
-                  Open Floor Master PWA
+                  Open Floor Master on Phone
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setQrOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-[#4B5563] transition-colors hover:bg-[#F7F6F2] hover:text-[#111827] cursor-pointer"
                 aria-label="Close QR modal"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <p className="mt-2 text-xs leading-relaxed text-slate-600">
-              Scan from any phone to send Roman Urdu voice notes or defect
+            <p className="mt-2 text-base leading-relaxed text-[#374151]">
+              Scan with your phone camera to send Urdu voice notes or defect
               photos directly into the live Owner Production Twin.
             </p>
 
-            <div className="mt-5 flex flex-col items-center rounded-xl border border-slate-200 bg-slate-50/70 p-5">
-              <div className="rounded-xl bg-white p-3.5 shadow-xs ring-1 ring-slate-200/80">
+            <div className="mt-5 flex flex-col items-center rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-6">
+              <div className="rounded-2xl bg-white p-4 shadow-xs ring-1 ring-[#E2DFD7]">
                 <QRCodeSVG
                   value={floorUrl}
-                  size={184}
+                  size={188}
                   level="M"
                   bgColor="#FFFFFF"
-                  fgColor="#0F172A"
+                  fgColor="#111827"
                 />
               </div>
-              <p className="mt-3 max-w-full truncate font-mono text-[11px] text-slate-500">
+              <p className="mt-3 max-w-full truncate font-mono text-sm text-[#4B5563]">
                 {floorUrl}
               </p>
             </div>
 
-            <div className="mt-4 flex items-center gap-2">
+            <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
               <button
                 type="button"
                 onClick={handleCopyUrl}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
+                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-[#E2DFD7] bg-white px-4 text-base font-semibold text-[#111827] transition-colors hover:bg-[#F7F6F2] cursor-pointer"
               >
                 {copiedUrl ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    Copied link
+                    <Check className="h-4 w-4 text-[#047857]" />
+                    <span>Copied link</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3.5 w-3.5" />
-                    Copy URL
+                    <Copy className="h-4 w-4 text-[#4B5563]" />
+                    <span>Copy URL</span>
                   </>
                 )}
               </button>
               <Link
                 href="/floor"
                 onClick={() => setQrOpen(false)}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#065F46] px-4 text-base font-semibold text-white transition-colors hover:bg-[#047857]"
               >
                 <span>Open /floor</span>
-                <ExternalLink className="h-3.5 w-3.5" />
+                <ExternalLink className="h-4 w-4" />
               </Link>
             </div>
           </div>

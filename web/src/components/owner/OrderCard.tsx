@@ -1,13 +1,11 @@
 "use client";
 
 import React from "react";
-import { AlertCircle, Clock, ShieldAlert } from "lucide-react";
-import type { Order, OrderStatus, Worker } from "@/types/contracts";
-import {
-  formatHoursRemaining,
-  formatPkr,
-  formatRelativeDeadline,
-} from "@/lib/format";
+import { motion, useReducedMotion } from "framer-motion";
+import { AlertCircle, ArrowRight, Clock } from "lucide-react";
+import type { Order, OrderStatus } from "@/types/contracts";
+import { formatHoursRemaining } from "@/lib/format";
+import { useFinePointer } from "@/components/motion/useFinePointer";
 
 const STATUS_META: Record<
   OrderStatus,
@@ -15,195 +13,142 @@ const STATUS_META: Record<
 > = {
   ON_TRACK: {
     label: "On Track",
-    badgeClass: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    barClass: "bg-emerald-500",
+    badgeClass: "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]",
+    barClass: "bg-[#047857]",
   },
   AT_RISK: {
     label: "At Risk",
-    badgeClass: "border-amber-200 bg-amber-50 text-amber-800",
-    barClass: "bg-amber-500",
+    badgeClass: "border-[#FDE68A] bg-[#FEF3C7] text-[#B45309]",
+    barClass: "bg-[#B45309]",
   },
   DELAYED: {
     label: "Delayed",
-    badgeClass: "border-rose-200 bg-rose-50 text-rose-700",
-    barClass: "bg-rose-500",
+    badgeClass: "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]",
+    barClass: "bg-[#BE123C]",
   },
   COMPLETED: {
-    label: "Completed",
-    badgeClass: "border-slate-200 bg-slate-100 text-slate-700",
-    barClass: "bg-slate-600",
+    label: "Done",
+    badgeClass: "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]",
+    barClass: "bg-[#065F46]",
   },
 };
 
-function shortWorkerName(fullName: string): string {
-  const trimmed = fullName.trim();
-  if (trimmed.toLowerCase().startsWith("master ")) {
-    const rest = trimmed.slice(7).trim();
-    return rest ? `M. ${rest.split(/\s+/)[0]}` : trimmed;
-  }
-  return trimmed.split(/\s+/)[0] || trimmed;
-}
-
 interface OrderCardProps {
   order: Order;
-  workersById: Map<string, Worker>;
-  referenceIso?: string;
   isRecentlyUpdated: boolean;
+  onSelect: (order: Order) => void;
 }
 
 export function OrderCard({
   order,
-  workersById,
-  referenceIso,
   isRecentlyUpdated,
+  onSelect,
 }: OrderCardProps) {
+  const prefersReducedMotion = useReducedMotion();
+  const isFinePointer = useFinePointer();
   const statusStyle = STATUS_META[order.status];
   const progressPct =
     order.totalQty > 0
       ? Math.min(100, Math.round((order.completedQty / order.totalQty) * 100))
       : 0;
+  const isCutoffBreached = order.status === "DELAYED";
 
-  const assignedWorkers = order.assignedWorkerIds
-    .map((id) => workersById.get(id))
-    .filter((w): w is Worker => Boolean(w));
-
-  const showPenaltyTag =
-    order.latePenaltyPkr >= 25000 ||
-    order.status === "AT_RISK" ||
-    order.status === "DELAYED";
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onSelect(order);
+    }
+  };
 
   return (
-    <article
-      className={`rounded-xl border bg-white p-3.5 shadow-2xs transition-all hover:border-slate-300 ${
+    <motion.article
+      layout
+      role="button"
+      tabIndex={0}
+      onClick={() => onSelect(order)}
+      onKeyDown={handleKeyDown}
+      whileHover={
+        isFinePointer && !prefersReducedMotion
+          ? { y: -3, transition: { type: "spring", stiffness: 360, damping: 24 } }
+          : undefined
+      }
+      whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+      className={`group block w-full rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(17,24,39,0.05)] transition-[border-color,box-shadow] hover:border-[#065F46]/55 hover:shadow-[0_10px_24px_-10px_rgba(6,95,70,0.16),0_3px_8px_-3px_rgba(17,24,39,0.06)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#065F46] cursor-pointer sm:p-5 ${
         isRecentlyUpdated
-          ? "animate-live-ring border-emerald-400"
+          ? "animate-live-ring border-[#065F46]"
           : order.status === "DELAYED"
-            ? "border-rose-200/90"
+            ? "border-[#FECDD3]"
             : order.status === "AT_RISK"
-              ? "border-amber-200/90"
-              : "border-slate-200"
+              ? "border-[#FDE68A]"
+              : "border-[#E2DFD7]"
       }`}
     >
-      {/* Top Row: Monospace Order Code + Status Badge */}
+      {/* 1. Top Row: Order Code + Single Clear Status Pill */}
       <div className="flex items-center justify-between gap-2">
-        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-900 ring-1 ring-slate-200/80">
+        <span className="font-mono text-sm font-bold text-[#111827]">
           {order.orderCode}
         </span>
 
         <span
-          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusStyle.badgeClass}`}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm font-semibold ${statusStyle.badgeClass}`}
         >
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${statusStyle.barClass}`}
-          />
-          {statusStyle.label}
+          <span className={`h-2 w-2 rounded-full ${statusStyle.barClass}`} />
+          <span>{statusStyle.label}</span>
         </span>
       </div>
 
-      {/* Product & Client */}
-      <div className="mt-2.5">
-        <h3 className="text-[13px] font-bold leading-snug text-slate-900">
-          {order.productName}
-        </h3>
-        <p className="mt-0.5 truncate text-[11px] text-slate-500">
-          {order.clientName}
-        </p>
-      </div>
+      {/* 2. Product Title */}
+      <h3 className="mt-3 text-base font-semibold leading-snug text-[#111827]">
+        {order.productName}
+      </h3>
 
-      {/* Progress Bar & Defect Chip */}
-      <div className="mt-3">
-        <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span className="font-mono font-semibold text-slate-700 tabular-nums">
+      {/* 3. Progress Bar + Pieces + Optional Defect Callout */}
+      <div className="mt-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="font-mono font-semibold text-[#374151] tabular-nums">
             {order.completedQty} / {order.totalQty}{" "}
-            <span className="font-sans font-normal text-slate-500">pcs</span>
+            <span className="font-sans font-normal text-[#4B5563]">pcs</span>
           </span>
 
-          <div className="flex items-center gap-1.5">
-            {order.defectQty > 0 && (
-              <span className="inline-flex items-center gap-0.5 rounded bg-rose-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200/80 tabular-nums">
-                <AlertCircle className="h-2.5 w-2.5" />
-                {order.defectQty} defect{order.defectQty > 1 ? "s" : ""}
-              </span>
-            )}
-            <span className="font-mono text-[10px] font-semibold text-slate-400 tabular-nums">
-              {progressPct}%
+          {order.defectQty > 0 && (
+            <span className="inline-flex items-center gap-1 font-mono text-sm font-semibold text-[#BE123C] tabular-nums">
+              <AlertCircle className="h-4 w-4" />
+              <span>{order.defectQty} defect</span>
             </span>
-          </div>
+          )}
         </div>
 
-        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-          <div
-            className={`h-full rounded-full transition-all duration-500 ${statusStyle.barClass}`}
-            style={{ width: `${progressPct}%` }}
+        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#EFECE4]">
+          <motion.div
+            initial={false}
+            animate={{ width: `${progressPct}%` }}
+            transition={{ type: "spring", stiffness: 160, damping: 24 }}
+            className={`h-full rounded-full ${statusStyle.barClass}`}
           />
         </div>
       </div>
 
-      {/* Footer: Assigned Karigars + Remaining Hours + Penalty Risk */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-        <div className="flex flex-wrap items-center gap-1">
-          {assignedWorkers.length > 0 ? (
-            assignedWorkers.map((worker) => (
-              <span
-                key={worker.workerId}
-                className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
-                  worker.isAvailable
-                    ? "bg-slate-100 text-slate-700"
-                    : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
-                }`}
-                title={`${worker.name} — ${worker.role}${
-                  worker.isAvailable ? "" : " (Unavailable)"
-                }`}
-              >
-                {shortWorkerName(worker.name)}
-                {!worker.isAvailable && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                )}
-              </span>
-            ))
-          ) : (
-            <span className="text-[10px] text-slate-400">Unassigned</span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1.5 font-mono text-[10px] text-slate-500 tabular-nums">
-          <span
-            className="inline-flex items-center gap-0.5"
-            title={formatRelativeDeadline(order.deadlineIso, referenceIso)}
-          >
-            <Clock className="h-3 w-3 text-slate-400" />
-            {formatHoursRemaining(order.estimatedHoursRemaining)}
+      {/* 4. Bottom Row: Clear ETA / Cutoff Status + View Details Cue */}
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#EFECE4] pt-3 text-sm">
+        <span
+          className={`inline-flex items-center gap-1.5 font-mono font-semibold tabular-nums ${
+            isCutoffBreached ? "text-[#BE123C]" : "text-[#4B5563]"
+          }`}
+        >
+          <Clock className="h-4 w-4 shrink-0" />
+          <span>
+            {isCutoffBreached
+              ? "Cutoff Breached"
+              : formatHoursRemaining(order.estimatedHoursRemaining)}
           </span>
-        </div>
+        </span>
+
+        <span className="inline-flex items-center gap-1 font-semibold text-[#065F46] transition-transform duration-200 group-hover:translate-x-1">
+          <span>View details</span>
+          <ArrowRight className="h-4 w-4" />
+        </span>
       </div>
-
-      {showPenaltyTag && (
-        <div className="mt-2 flex items-center justify-between rounded-lg bg-slate-50/90 px-2 py-1 text-[10px] ring-1 ring-slate-200/70">
-          <span className="inline-flex items-center gap-1 font-medium text-slate-600">
-            <ShieldAlert
-              className={`h-3 w-3 ${
-                order.status === "DELAYED"
-                  ? "text-rose-600"
-                  : order.status === "AT_RISK"
-                    ? "text-amber-600"
-                    : "text-slate-400"
-              }`}
-            />
-            Penalty risk
-          </span>
-          <span
-            className={`font-mono font-bold tabular-nums ${
-              order.status === "DELAYED"
-                ? "text-rose-700"
-                : order.status === "AT_RISK"
-                  ? "text-amber-800"
-                  : "text-slate-700"
-            }`}
-          >
-            {formatPkr(order.latePenaltyPkr)}
-          </span>
-        </div>
-      )}
-    </article>
+    </motion.article>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   AlertOctagon,
   ArrowRight,
@@ -10,15 +11,8 @@ import {
   UserX,
   Wrench,
 } from "lucide-react";
-import type { FloorEventParsed, ProductionStage } from "@/types/contracts";
+import type { FloorEventParsed } from "@/types/contracts";
 import { formatTimePkt, resolveMediaUrl } from "@/lib/format";
-
-const STAGE_BADGE_STYLES: Record<ProductionStage, string> = {
-  CUTTING: "bg-slate-100 text-slate-700 border-slate-200",
-  STITCHING: "bg-indigo-50 text-indigo-700 border-indigo-200/80",
-  QC: "bg-amber-50 text-amber-800 border-amber-200/80",
-  DISPATCH: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
-};
 
 interface FloorEventBubbleProps {
   event: FloorEventParsed;
@@ -26,11 +20,19 @@ interface FloorEventBubbleProps {
   onImageClick?: (url: string) => void;
 }
 
+interface ParsedChip {
+  key: string;
+  label: string;
+  className: string;
+  icon?: React.ComponentType<{ className?: string }>;
+}
+
 export function FloorEventBubble({
   event,
   isRecentLocal = false,
   onImageClick,
 }: FloorEventBubbleProps) {
+  const prefersReducedMotion = useReducedMotion();
   const previewUrl = resolveMediaUrl(event.defectAssessment?.imagePreviewUrl);
   const defect = event.defectAssessment;
   const hasDefect = Boolean(
@@ -55,64 +57,143 @@ export function FloorEventBubble({
       event.transcript.trim() !== event.rawText.trim(),
   );
 
+  // Build up to 3 concise, high-signal 14px chips (zero badge soup)
+  const chips: ParsedChip[] = [];
+  if (event.orderCode) {
+    chips.push({
+      key: "order",
+      label: event.orderCode,
+      className: "bg-[#111827] text-white font-mono font-bold",
+    });
+  }
+  if (hasDefect && defect) {
+    chips.push({
+      key: "defect",
+      label: `${defect.defectQty} ${defect.severity === "SCRAP" ? "Scrap" : "Rework"}`,
+      className:
+        defect.severity === "SCRAP"
+          ? "border border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] font-semibold"
+          : "border border-[#FDE68A] bg-[#FEF3C7] text-[#B45309] font-semibold",
+      icon: AlertOctagon,
+    });
+  } else if (event.goodQty > 0) {
+    chips.push({
+      key: "good",
+      label: `+${event.goodQty} pcs`,
+      className:
+        "border border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] font-mono font-semibold",
+      icon: CheckCircle2,
+    });
+  }
+  if (event.machineDown) {
+    chips.push({
+      key: "machine",
+      label: "Machine Jam",
+      className:
+        "border border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] font-semibold",
+      icon: Wrench,
+    });
+  } else if (event.workerAbsent) {
+    chips.push({
+      key: "absent",
+      label: event.workerName ? `${event.workerName} Absent` : "Worker Absent",
+      className:
+        "border border-[#FDE68A] bg-[#FEF3C7] text-[#B45309] font-semibold",
+      icon: UserX,
+    });
+  } else if (hasStageTransition) {
+    chips.push({
+      key: "stage",
+      label: `${event.stageFrom} → ${event.stageTo}`,
+      className:
+        "border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46] font-mono font-semibold",
+      icon: ArrowRight,
+    });
+  } else if (ownerAlerted) {
+    chips.push({
+      key: "owner",
+      label: "Owner Alerted",
+      className:
+        "border border-[#FDE68A] bg-[#FEF3C7] text-[#B45309] font-semibold",
+      icon: BellRing,
+    });
+  }
+
+  const visibleChips = chips.slice(0, 3);
+
   return (
-    <div
-      className={`animate-fade-up flex flex-col ${
+    <motion.div
+      layout
+      initial={
+        prefersReducedMotion
+          ? { opacity: 0 }
+          : {
+              opacity: 0,
+              y: 14,
+              scale: 0.96,
+              x: isRecentLocal ? 10 : -10,
+            }
+      }
+      animate={{ opacity: 1, y: 0, scale: 1, x: 0 }}
+      transition={{
+        type: "spring",
+        stiffness: 380,
+        damping: 28,
+      }}
+      className={`flex flex-col ${
         isRecentLocal ? "items-end" : "items-start"
       }`}
     >
       <div
-        className={`w-full max-w-[92%] rounded-2xl border p-3.5 shadow-2xs ${
+        className={`w-full max-w-[94%] rounded-2xl border p-4 shadow-xs ${
           isRecentLocal
-            ? "rounded-br-md border-emerald-200/90 bg-emerald-50/75"
-            : "rounded-bl-md border-slate-200 bg-white"
+            ? "rounded-br-md border-[#A7F3D0] bg-[#ECFDF5]"
+            : "rounded-bl-md border-[#E2DFD7] bg-white"
         }`}
       >
         {/* Meta row: Sender + Station + Time */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-xs font-bold text-slate-900">
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-bold text-[#111827]">
               {event.submittedBy}
             </span>
-            <span
-              className={`shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${STAGE_BADGE_STYLES[event.station]}`}
-            >
-              {event.station}
+            <span className="shrink-0 font-mono text-sm font-medium text-[#4B5563]">
+              · {event.station}
             </span>
           </div>
-          <span className="shrink-0 font-mono text-[10px] text-slate-400 tabular-nums">
+          <span className="shrink-0 font-mono text-sm text-[#4B5563] tabular-nums">
             {formatTimePkt(event.createdAt)}
           </span>
         </div>
 
-        {/* Message body */}
-        <p className="mt-2 text-[13px] leading-relaxed text-slate-800">
+        {/* Readable 16px Message Body */}
+        <p className="mt-2.5 text-base leading-relaxed text-[#111827]">
           {primaryMessage}
         </p>
 
         {showSeparateTranscript && (
-          <div className="mt-2 flex items-start gap-1.5 rounded-lg bg-slate-100/80 px-2.5 py-1.5 text-[11px] text-slate-600">
-            <Mic className="mt-0.5 h-3 w-3 shrink-0 text-slate-500" />
+          <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#374151]">
+            <Mic className="mt-0.5 h-4 w-4 shrink-0 text-[#065F46]" />
             <span>{event.transcript}</span>
           </div>
         )}
 
         {/* Defect photo thumbnail */}
         {previewUrl && (
-          <div className="mt-2.5">
+          <div className="mt-3">
             <button
               type="button"
               onClick={() => onImageClick?.(previewUrl)}
-              className="group relative block overflow-hidden rounded-xl border border-slate-200 bg-slate-100 focus:outline-none cursor-pointer"
+              className="group relative block overflow-hidden rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] focus:outline-none cursor-pointer"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={previewUrl}
                 alt={`Defect photo for ${event.orderCode ?? "floor report"}`}
-                className="h-32 w-full max-w-[240px] object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                className="h-36 w-full max-w-[260px] object-cover transition-transform duration-200 group-hover:scale-[1.02]"
               />
               {defect?.defectType && (
-                <span className="absolute bottom-1.5 left-1.5 rounded-md bg-slate-900/80 px-2 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur-xs">
+                <span className="absolute bottom-2 left-2 rounded-lg bg-[#111827]/85 px-2.5 py-1 font-mono text-sm font-medium text-white">
                   {defect.defectType.replace(/_/g, " ")}
                 </span>
               )}
@@ -120,63 +201,36 @@ export function FloorEventBubble({
           </div>
         )}
 
-        {/* Compact AI Parsed Verification Chips */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 pt-2">
-          {event.orderCode && (
-            <span className="rounded-md bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
-              {event.orderCode}
-            </span>
-          )}
-
-          {event.goodQty > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 tabular-nums">
-              <CheckCircle2 className="h-3 w-3" />+{event.goodQty} pcs
-            </span>
-          )}
-
-          {hasStageTransition && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700">
-              {event.stageFrom}
-              <ArrowRight className="h-2.5 w-2.5" />
-              {event.stageTo}
-            </span>
-          )}
-
-          {hasDefect && defect && (
-            <span
-              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
-                defect.severity === "SCRAP"
-                  ? "border-rose-200 bg-rose-50 text-rose-700"
-                  : "border-amber-200 bg-amber-50 text-amber-800"
-              }`}
-            >
-              <AlertOctagon className="h-3 w-3" />
-              {defect.defectQty} {defect.severity}
-            </span>
-          )}
-
-          {event.machineDown && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
-              <Wrench className="h-3 w-3" />
-              Machine Down
-            </span>
-          )}
-
-          {event.workerAbsent && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-              <UserX className="h-3 w-3" />
-              {event.workerName ? `${event.workerName} Absent` : "Worker Absent"}
-            </span>
-          )}
-
-          {ownerAlerted && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-100/70 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
-              <BellRing className="h-3 w-3" />
-              Owner Alerted
-            </span>
-          )}
-        </div>
+        {/* Max 3 Legible 14px AI Confirmation Chips */}
+        {visibleChips.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E2DFD7]/80 pt-3">
+            {visibleChips.map((chip, idx) => {
+              const Icon = chip.icon;
+              return (
+                <motion.span
+                  key={chip.key}
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.88, y: 4 }
+                  }
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 420,
+                    damping: 26,
+                    delay: 0.08 + idx * 0.05,
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-sm ${chip.className}`}
+                >
+                  {Icon && <Icon className="h-4 w-4 shrink-0" />}
+                  <span>{chip.label}</span>
+                </motion.span>
+              );
+            })}
+          </div>
+        )}
       </div>
-    </div>
+    </motion.div>
   );
 }

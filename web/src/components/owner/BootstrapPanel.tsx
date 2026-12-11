@@ -59,19 +59,16 @@ export function BootstrapPanel({
   const [mode, setMode] = useState<BootstrapMode>("sample");
   const [previewExpanded, setPreviewExpanded] = useState<boolean>(false);
 
-  // Mode 2: WhatsApp .txt upload or paste
   const [chatText, setChatText] = useState<string>("");
   const [chatFilename, setChatFilename] = useState<string | null>(null);
   const [chatDragActive, setChatDragActive] = useState<boolean>(false);
   const chatFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Mode 3: Handwritten register (Parchi) photo
   const [parchiFile, setParchiFile] = useState<File | null>(null);
   const [parchiPreviewUrl, setParchiPreviewUrl] = useState<string | null>(null);
   const [parchiDragActive, setParchiDragActive] = useState<boolean>(false);
   const parchiFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Extraction progress & results
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [activeStepIdx, setActiveStepIdx] = useState<number>(0);
   const [result, setResult] = useState<BootstrapResponse | null>(null);
@@ -98,20 +95,29 @@ export function BootstrapPanel({
     try {
       const text = await file.text();
       if (!text.trim()) {
-        onError("Empty chat export", "The selected .txt file has no readable lines.");
+        onError(
+          "Empty chat export",
+          "The selected .txt file has no readable lines.",
+        );
         return;
       }
       setChatText(text);
       setChatFilename(file.name);
       setResult(null);
     } catch {
-      onError("Could not read file", "Please upload a plain-text WhatsApp .txt export.");
+      onError(
+        "Could not read file",
+        "Please upload a plain-text WhatsApp .txt export.",
+      );
     }
   };
 
   const handleSelectParchiFile = (file: File) => {
     if (!file.type.startsWith("image/")) {
-      onError("Unsupported file type", "Please select a JPG, PNG, or WebP photo of the register.");
+      onError(
+        "Unsupported file type",
+        "Please select a JPG, PNG, or WebP photo of the register.",
+      );
       return;
     }
     if (parchiPreviewUrl) {
@@ -137,11 +143,17 @@ export function BootstrapPanel({
     if (isRunning) return;
 
     if (mode === "chat" && !chatText.trim()) {
-      onError("Chat text required", "Upload a WhatsApp .txt export or paste chat lines first.");
+      onError(
+        "Chat text required",
+        "Upload a WhatsApp .txt export or paste chat lines first.",
+      );
       return;
     }
     if (mode === "parchi" && !parchiFile) {
-      onError("Register photo required", "Upload or capture a handwritten parchi photo first.");
+      onError(
+        "Register photo required",
+        "Upload or capture a handwritten parchi photo first.",
+      );
       return;
     }
 
@@ -184,49 +196,49 @@ export function BootstrapPanel({
   };
 
   return (
-    <div className="mt-5 space-y-5">
+    <div className="mt-6 space-y-6">
       {/* Main Bootstrap Card */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6">
-        <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-start sm:justify-between">
+      <section className="rounded-2xl border border-[#E2DFD7] bg-white p-6 shadow-xs sm:p-8">
+        <div className="flex flex-col gap-4 border-b border-[#EFECE4] pb-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-              <Sparkles className="h-3 w-3" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-1 text-sm font-semibold text-[#065F46]">
+              <Sparkles className="h-4 w-4" />
               <span>Day-0 Zero-Training Onboarding</span>
             </div>
-            <h2 className="mt-2 text-lg font-bold tracking-tight text-slate-900">
+            <h2 className="mt-3 text-xl font-bold tracking-tight text-[#111827] sm:text-2xl">
               Seed Your Digital Production Twin in 60 Seconds
             </h2>
-            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">
-              No spreadsheets or ERP migration required. Feed an existing factory
-              WhatsApp group chat export or snap a handwritten order register (
-              <em>parchi</em>) — Karkhana Pulse extracts active orders, karigar
-              piece-rates, and raw material stock automatically.
+            <p className="mt-2 max-w-2xl text-base leading-relaxed text-[#374151]">
+              No spreadsheets or ERP migration required. Feed an existing
+              factory WhatsApp group chat export or snap a handwritten order
+              register (<em>parchi</em>) — Karkhana Pulse extracts active
+              orders, karigar piece-rates, and raw material stock automatically.
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-[11px] text-slate-600">
-            <span className="font-mono font-bold text-slate-900 tabular-nums">
+          <div className="flex shrink-0 items-center gap-2.5 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] px-4 py-2.5 text-sm text-[#374151]">
+            <span className="font-mono font-bold text-[#111827] tabular-nums">
               {currentOrdersCount}
             </span>
             <span>orders</span>
-            <span className="text-slate-300">·</span>
-            <span className="font-mono font-bold text-slate-900 tabular-nums">
+            <span className="text-[#CFCBC0]">·</span>
+            <span className="font-mono font-bold text-[#111827] tabular-nums">
               {currentWorkersCount}
             </span>
             <span>karigars</span>
-            <span className="text-slate-300">·</span>
-            <span className="font-mono font-bold text-slate-900 tabular-nums">
+            <span className="text-[#CFCBC0]">·</span>
+            <span className="font-mono font-bold text-[#111827] tabular-nums">
               {currentStockCount}
             </span>
             <span>SKUs</span>
           </div>
         </div>
 
-        {/* 3-Mode Segmented Selector */}
+        {/* 3-Mode Selector */}
         <div
           role="tablist"
           aria-label="Bootstrap input source"
-          className="mt-5 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50/90 p-1.5 sm:grid-cols-3"
+          className="mt-6 grid grid-cols-1 gap-2.5 rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-1.5 sm:grid-cols-3"
         >
           <button
             type="button"
@@ -234,27 +246,25 @@ export function BootstrapPanel({
             aria-selected={mode === "sample"}
             onClick={() => setMode("sample")}
             disabled={isRunning}
-            className={`flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-left transition-all cursor-pointer disabled:opacity-60 ${
+            className={`flex min-h-16 items-center gap-3 rounded-xl px-4 py-3 text-left transition-all cursor-pointer disabled:opacity-60 ${
               mode === "sample"
-                ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200"
-                : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+                ? "bg-white text-[#111827] shadow-xs ring-1 ring-[#E2DFD7]"
+                : "text-[#374151] hover:bg-white/60 hover:text-[#111827]"
             }`}
           >
             <span
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                 mode === "sample"
-                  ? "bg-emerald-600 text-white"
-                  : "bg-slate-200/80 text-slate-600"
+                  ? "bg-[#065F46] text-white"
+                  : "bg-[#EFECE4] text-[#4B5563]"
               }`}
             >
-              <Sparkles className="h-4 w-4" />
+              <Sparkles className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-xs font-bold">
-                One-Click Sample Export
-              </p>
-              <p className="truncate text-[11px] text-slate-500">
-                Fastest for stage demo (43 lines)
+              <p className="truncate text-base font-bold">Sample Export</p>
+              <p className="truncate text-sm text-[#4B5563]">
+                1-click demo (43 lines)
               </p>
             </div>
           </button>
@@ -265,27 +275,25 @@ export function BootstrapPanel({
             aria-selected={mode === "chat"}
             onClick={() => setMode("chat")}
             disabled={isRunning}
-            className={`flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-left transition-all cursor-pointer disabled:opacity-60 ${
+            className={`flex min-h-16 items-center gap-3 rounded-xl px-4 py-3 text-left transition-all cursor-pointer disabled:opacity-60 ${
               mode === "chat"
-                ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200"
-                : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+                ? "bg-white text-[#111827] shadow-xs ring-1 ring-[#E2DFD7]"
+                : "text-[#374151] hover:bg-white/60 hover:text-[#111827]"
             }`}
           >
             <span
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                 mode === "chat"
-                  ? "bg-slate-900 text-white"
-                  : "bg-slate-200/80 text-slate-600"
+                  ? "bg-[#065F46] text-white"
+                  : "bg-[#EFECE4] text-[#4B5563]"
               }`}
             >
-              <MessageSquareText className="h-4 w-4" />
+              <MessageSquareText className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-xs font-bold">
-                Upload / Paste WhatsApp .txt
-              </p>
-              <p className="truncate text-[11px] text-slate-500">
-                Roman Urdu / English chat export
+              <p className="truncate text-base font-bold">WhatsApp .txt</p>
+              <p className="truncate text-sm text-[#4B5563]">
+                Upload or paste chat
               </p>
             </div>
           </button>
@@ -296,96 +304,89 @@ export function BootstrapPanel({
             aria-selected={mode === "parchi"}
             onClick={() => setMode("parchi")}
             disabled={isRunning}
-            className={`flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-left transition-all cursor-pointer disabled:opacity-60 ${
+            className={`flex min-h-16 items-center gap-3 rounded-xl px-4 py-3 text-left transition-all cursor-pointer disabled:opacity-60 ${
               mode === "parchi"
-                ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200"
-                : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
+                ? "bg-white text-[#111827] shadow-xs ring-1 ring-[#E2DFD7]"
+                : "text-[#374151] hover:bg-white/60 hover:text-[#111827]"
             }`}
           >
             <span
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                 mode === "parchi"
-                  ? "bg-indigo-600 text-white"
-                  : "bg-slate-200/80 text-slate-600"
+                  ? "bg-[#065F46] text-white"
+                  : "bg-[#EFECE4] text-[#4B5563]"
               }`}
             >
-              <Camera className="h-4 w-4" />
+              <Camera className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-xs font-bold">
-                Handwritten Register (Parchi)
-              </p>
-              <p className="truncate text-[11px] text-slate-500">
-                Vision OCR via Bedrock Nova 2 Lite
+              <p className="truncate text-base font-bold">Parchi Photo</p>
+              <p className="truncate text-sm text-[#4B5563]">
+                Bedrock Vision OCR
               </p>
             </div>
           </button>
         </div>
 
-        {/* Mode 1: One-Click Sample Export */}
+        {/* Mode 1: Sample Export */}
         {mode === "sample" && (
-          <div className="mt-5 space-y-4">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <div className="mt-6 space-y-5">
+            <div className="rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-emerald-600" />
-                  <span className="text-xs font-bold text-slate-900">
+                <div className="flex flex-wrap items-center gap-2">
+                  <FileText className="h-5 w-5 text-[#065F46]" />
+                  <span className="font-mono text-base font-bold text-[#111827]">
                     al_faisal_chat_export.txt
                   </span>
-                  <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
+                  <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-0.5 text-sm font-semibold text-[#065F46]">
                     43 lines · Synthetic Roman Urdu
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setPreviewExpanded((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm font-semibold text-[#111827] hover:bg-[#EFECE4] cursor-pointer"
                 >
                   <span>
                     {previewExpanded ? "Hide chat snippet" : "Inspect raw chat"}
                   </span>
                   {previewExpanded ? (
-                    <ChevronUp className="h-3.5 w-3.5" />
+                    <ChevronUp className="h-4 w-4" />
                   ) : (
-                    <ChevronDown className="h-3.5 w-3.5" />
+                    <ChevronDown className="h-4 w-4" />
                   )}
                 </button>
               </div>
-              <p className="mt-1.5 text-xs text-slate-600">
-                Contains messy WhatsApp updates from Haji Faisal, Master Tariq,
-                Bilal, Kamran, and Storekeeper covering 6 active export/local
-                orders, 8 karigar piece-rates, and 5 raw material SKUs.
+              <p className="mt-2.5 text-base leading-relaxed text-[#374151]">
+                Contains realistic WhatsApp updates from Haji Faisal, Master
+                Tariq, Bilal, Kamran, and Storekeeper covering 6 active orders,
+                8 karigar piece-rates, and 5 raw material SKUs.
               </p>
 
               {previewExpanded && (
-                <pre className="kp-scroll mt-3 max-h-52 overflow-auto rounded-lg border border-slate-200 bg-slate-900 p-3 font-mono text-[11px] leading-relaxed text-slate-100 whitespace-pre-wrap">
+                <pre className="kp-scroll mt-4 max-h-60 overflow-auto rounded-xl bg-[#111827] p-4 font-mono text-sm leading-relaxed text-[#F7F6F2] whitespace-pre-wrap">
                   {SAMPLE_CHAT_SNIPPET}
                 </pre>
               )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[11px] text-slate-500">
+              <p className="text-sm text-[#4B5563]">
                 Calls{" "}
-                <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-700">
+                <code className="rounded bg-[#EFECE4] px-2 py-0.5 font-mono text-[#111827]">
                   POST /api/bootstrap
-                </code>{" "}
-                with{" "}
-                <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-700">
-                  useSampleFixture: true
                 </code>
-                .
               </p>
               <button
                 type="button"
                 onClick={runBootstrap}
                 disabled={isRunning}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#065F46] px-6 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
               >
                 {isRunning ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-5 w-5 animate-spin" />
                 ) : (
-                  <Sparkles className="h-4 w-4" />
+                  <Sparkles className="h-5 w-5" />
                 )}
                 <span>
                   {isRunning
@@ -397,9 +398,9 @@ export function BootstrapPanel({
           </div>
         )}
 
-        {/* Mode 2: Upload / Paste WhatsApp .txt Export */}
+        {/* Mode 2: WhatsApp .txt Upload/Paste */}
         {mode === "chat" && (
-          <div className="mt-5 space-y-4">
+          <div className="mt-6 space-y-5">
             <input
               ref={chatFileInputRef}
               type="file"
@@ -424,34 +425,33 @@ export function BootstrapPanel({
                 if (file) void handleReadChatFile(file);
               }}
               onClick={() => chatFileInputRef.current?.click()}
-              className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-5 text-center transition-colors cursor-pointer ${
+              className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-colors cursor-pointer ${
                 chatDragActive
-                  ? "border-emerald-400 bg-emerald-50/70"
-                  : "border-slate-200 bg-slate-50/60 hover:border-slate-300 hover:bg-slate-50"
+                  ? "border-[#065F46] bg-[#ECFDF5]"
+                  : "border-[#CFCBC0] bg-[#F7F6F2] hover:border-[#065F46]/60"
               }`}
             >
-              <UploadCloud className="h-6 w-6 text-slate-400" />
-              <p className="mt-2 text-xs font-semibold text-slate-800">
+              <UploadCloud className="h-7 w-7 text-[#065F46]" />
+              <p className="mt-2.5 text-base font-semibold text-[#111827]">
                 Drop a WhatsApp <span className="font-mono">.txt</span> export
-                here, or click to browse
+                here, or tap to browse
               </p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                Read directly in browser · Never leaves your workspace until you
-                click Extract
+              <p className="mt-1 text-sm text-[#4B5563]">
+                Read directly in your browser before extraction
               </p>
               {chatFilename && (
-                <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                  <FileText className="h-3 w-3" />
+                <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 text-sm font-semibold text-[#065F46]">
+                  <FileText className="h-4 w-4" />
                   Loaded: {chatFilename}
                 </span>
               )}
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center justify-between">
+              <div className="mb-2 flex items-center justify-between">
                 <label
                   htmlFor="bootstrap-chat-textarea"
-                  className="text-xs font-semibold text-slate-700"
+                  className="text-base font-semibold text-[#111827]"
                 >
                   Or paste WhatsApp chat messages directly
                 </label>
@@ -462,7 +462,7 @@ export function BootstrapPanel({
                       setChatText("");
                       setChatFilename(null);
                     }}
-                    className="text-[11px] font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                    className="text-sm font-semibold text-[#4B5563] hover:text-[#111827] cursor-pointer"
                   >
                     Clear text
                   </button>
@@ -475,12 +475,12 @@ export function BootstrapPanel({
                 onChange={(e) => setChatText(e.target.value)}
                 disabled={isRunning}
                 placeholder="[12/18/26, 09:05] Master Tariq: ORD-402 Nordic Wear 200 Navy Polos, 145 done, 45,000 PKR penalty..."
-                className="w-full rounded-xl border border-slate-200 bg-white p-3 font-mono text-xs leading-relaxed text-slate-800 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none disabled:opacity-60"
+                className="w-full rounded-2xl border border-[#CFCBC0] bg-white p-4 font-mono text-sm leading-relaxed text-[#111827] placeholder:text-[#6B7280] focus:border-[#065F46] focus:outline-none disabled:opacity-60"
               />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+              <span className="font-mono text-sm text-[#4B5563] tabular-nums">
                 {chatText.trim()
                   ? `${chatText.trim().split(/\r?\n/).length} lines ready`
                   : "0 lines loaded"}
@@ -489,12 +489,12 @@ export function BootstrapPanel({
                 type="button"
                 onClick={runBootstrap}
                 disabled={isRunning || !chatText.trim()}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#065F46] px-6 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
                 {isRunning ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-5 w-5 animate-spin" />
                 ) : (
-                  <UploadCloud className="h-4 w-4" />
+                  <UploadCloud className="h-5 w-5" />
                 )}
                 <span>
                   {isRunning ? "Extracting Twin…" : "Extract & Seed Workshop"}
@@ -506,7 +506,7 @@ export function BootstrapPanel({
 
         {/* Mode 3: Handwritten Register (Parchi) Photo */}
         {mode === "parchi" && (
-          <div className="mt-5 space-y-4">
+          <div className="mt-6 space-y-5">
             <input
               ref={parchiFileInputRef}
               type="file"
@@ -533,47 +533,47 @@ export function BootstrapPanel({
                   if (file) handleSelectParchiFile(file);
                 }}
                 onClick={() => parchiFileInputRef.current?.click()}
-                className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-7 text-center transition-colors cursor-pointer ${
+                className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-colors cursor-pointer ${
                   parchiDragActive
-                    ? "border-indigo-400 bg-indigo-50/70"
-                    : "border-slate-200 bg-slate-50/60 hover:border-slate-300 hover:bg-slate-50"
+                    ? "border-[#065F46] bg-[#ECFDF5]"
+                    : "border-[#CFCBC0] bg-[#F7F6F2] hover:border-[#065F46]/60"
                 }`}
               >
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-                  <ImageIcon className="h-5 w-5" />
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#065F46] ring-1 ring-[#A7F3D0]">
+                  <ImageIcon className="h-6 w-6" />
                 </span>
-                <p className="mt-3 text-xs font-semibold text-slate-900">
+                <p className="mt-3.5 text-base font-bold text-[#111827]">
                   Drop a handwritten order register (<em>parchi</em>) photo, or
                   tap to open camera
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-sm text-[#4B5563]">
                   Uploads via pre-signed URL → parses Urdu/English line items →
                   seeds Production Twin
                 </p>
               </div>
             ) : (
-              <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-4 rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-5 sm:flex-row sm:items-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={parchiPreviewUrl}
                   alt="Handwritten workshop register preview"
-                  className="h-36 w-full rounded-xl border border-slate-200 object-cover sm:h-28 sm:w-40"
+                  className="h-40 w-full rounded-xl border border-[#E2DFD7] object-cover sm:h-32 sm:w-44"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-bold text-slate-900">
+                  <p className="truncate text-base font-bold text-[#111827]">
                     {parchiFile?.name ?? "parchi_register.jpg"}
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-sm text-[#4B5563]">
                     {parchiFile
-                      ? `${Math.max(1, Math.round(parchiFile.size / 1024))} KB · Ready for pre-signed upload & vision extraction`
+                      ? `${Math.max(1, Math.round(parchiFile.size / 1024))} KB · Ready for vision extraction`
                       : "Ready for extraction"}
                   </p>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => parchiFileInputRef.current?.click()}
                       disabled={isRunning}
-                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                      className="min-h-10 rounded-xl border border-[#E2DFD7] bg-white px-4 text-sm font-semibold text-[#111827] hover:bg-[#EFECE4] cursor-pointer disabled:opacity-50"
                     >
                       Replace photo
                     </button>
@@ -581,10 +581,10 @@ export function BootstrapPanel({
                       type="button"
                       onClick={clearParchiFile}
                       disabled={isRunning}
-                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer disabled:opacity-50"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-[#BE123C] hover:bg-[#FFF1F2] cursor-pointer disabled:opacity-50"
                     >
-                      <X className="h-3 w-3" />
-                      Remove
+                      <X className="h-4 w-4" />
+                      <span>Remove</span>
                     </button>
                   </div>
                 </div>
@@ -596,12 +596,12 @@ export function BootstrapPanel({
                 type="button"
                 onClick={runBootstrap}
                 disabled={isRunning || !parchiFile}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#065F46] px-6 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
                 {isRunning ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-5 w-5 animate-spin" />
                 ) : (
-                  <Camera className="h-4 w-4" />
+                  <Camera className="h-5 w-5" />
                 )}
                 <span>
                   {isRunning
@@ -613,34 +613,34 @@ export function BootstrapPanel({
           </div>
         )}
 
-        {/* Live Animated Extraction Progress */}
+        {/* Extraction Progress */}
         {isRunning && (
-          <div className="animate-fade-up mt-5 rounded-xl border border-indigo-200 bg-indigo-50/75 p-4">
-            <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
-              <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+          <div className="animate-fade-up mt-6 rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] p-5">
+            <div className="flex items-center gap-2.5 text-base font-bold text-[#065F46]">
+              <Loader2 className="h-5 w-5 animate-spin" />
               <span>Day-0 Extraction Pipeline Running…</span>
             </div>
-            <ol className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <ol className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {EXTRACTION_STEPS.map((label, idx) => {
                 const done = idx < activeStepIdx;
                 const current = idx === activeStepIdx;
                 return (
                   <li
                     key={label}
-                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-[11px] font-semibold transition-all ${
+                    className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-sm font-semibold transition-all ${
                       done
-                        ? "border-emerald-200 bg-white text-emerald-800"
+                        ? "border-[#A7F3D0] bg-white text-[#047857]"
                         : current
-                          ? "border-indigo-300 bg-white text-indigo-900 shadow-2xs"
-                          : "border-indigo-100/80 bg-white/50 text-slate-400"
+                          ? "border-[#065F46] bg-white text-[#111827] shadow-xs"
+                          : "border-[#E2DFD7] bg-white/60 text-[#4B5563]"
                     }`}
                   >
                     {done ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#047857]" />
                     ) : current ? (
-                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-600" />
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#065F46]" />
                     ) : (
-                      <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-slate-300 font-mono text-[9px]">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#CFCBC0] font-mono text-xs">
                         {idx + 1}
                       </span>
                     )}
@@ -653,24 +653,24 @@ export function BootstrapPanel({
         )}
       </section>
 
-      {/* Emerald Result Summary Banner */}
+      {/* Result Summary Banner */}
       {result && !isRunning && (
-        <section className="animate-fade-up rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5 shadow-2xs">
+        <section className="animate-fade-up rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] p-6 shadow-xs">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
-                <CheckCircle2 className="h-5 w-5" />
+            <div className="flex items-start gap-3.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#065F46] text-white">
+                <CheckCircle2 className="h-6 w-6" />
               </span>
               <div>
-                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                <p className="text-sm font-bold uppercase tracking-wider text-[#065F46]">
                   Digital Production Twin Seeded
                 </p>
-                <h3 className="mt-0.5 text-base font-bold text-slate-900">
+                <h3 className="mt-0.5 text-xl font-bold text-[#111827]">
                   {result.state.workshopName}
                 </h3>
-                <p className="mt-0.5 text-xs text-emerald-900/80">
+                <p className="mt-1 text-base text-[#374151]">
                   Structured orders, piece-rate worker ledger, and fabric stock
-                  thresholds are now live and WebSocket-synced.
+                  thresholds are now live.
                 </p>
               </div>
             </div>
@@ -678,35 +678,33 @@ export function BootstrapPanel({
             <button
               type="button"
               onClick={onViewTwin}
-              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700 cursor-pointer"
+              className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#065F46] px-5 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#047857] cursor-pointer"
             >
               <span>View Live Production Twin</span>
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-5 w-5" />
             </button>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-3">
-            <div className="rounded-xl border border-emerald-200/80 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
-                Orders Seeded
-              </p>
-              <p className="mt-1 font-mono text-2xl font-extrabold text-slate-900 tabular-nums">
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-[#A7F3D0] bg-white p-4">
+              <p className="text-sm font-medium text-[#4B5563]">Orders Seeded</p>
+              <p className="mt-1 font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
                 {result.ordersSeeded}
               </p>
             </div>
-            <div className="rounded-xl border border-emerald-200/80 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
+            <div className="rounded-xl border border-[#A7F3D0] bg-white p-4">
+              <p className="text-sm font-medium text-[#4B5563]">
                 Karigars Seeded
               </p>
-              <p className="mt-1 font-mono text-2xl font-extrabold text-slate-900 tabular-nums">
+              <p className="mt-1 font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
                 {result.workersSeeded}
               </p>
             </div>
-            <div className="rounded-xl border border-emerald-200/80 bg-white p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
+            <div className="rounded-xl border border-[#A7F3D0] bg-white p-4">
+              <p className="text-sm font-medium text-[#4B5563]">
                 Stock SKUs Seeded
               </p>
-              <p className="mt-1 font-mono text-2xl font-extrabold text-slate-900 tabular-nums">
+              <p className="mt-1 font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
                 {result.stockSeeded}
               </p>
             </div>

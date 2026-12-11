@@ -1,9 +1,11 @@
 "use client";
 
 import React from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ShieldAlert } from "lucide-react";
 import type { Order } from "@/types/contracts";
 import { formatPkr } from "@/lib/format";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 
 interface ProfitShieldBannerProps {
   pkrAtRisk: number;
@@ -18,71 +20,77 @@ export function ProfitShieldBanner({
   pendingApprovalCount,
   onReviewOptions,
 }: ProfitShieldBannerProps) {
-  if (pkrAtRisk <= 0 && threatenedOrders.length === 0) {
-    return null;
-  }
-
-  const delayedCount = threatenedOrders.filter(
-    (o) => o.status === "DELAYED",
-  ).length;
+  const prefersReducedMotion = useReducedMotion();
+  const visible = pkrAtRisk > 0 || threatenedOrders.length > 0;
 
   return (
-    <div
-      role="alert"
-      className="animate-fade-up flex flex-col justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50/75 px-5 py-4 shadow-2xs md:flex-row md:items-center"
-    >
-      <div className="flex items-start gap-3.5">
-        <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-600 shadow-2xs">
-          <ShieldAlert className="h-5 w-5" />
-        </span>
-
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
-              Profit Shield Alert
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          key="profit-shield-banner"
+          role="alert"
+          initial={
+            prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.985 }
+          }
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={
+            prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.985 }
+          }
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          className="flex flex-col justify-between gap-4 rounded-2xl border border-[#FECDD3] bg-[#FFF1F2] p-5 shadow-xs md:flex-row md:items-center sm:p-6"
+        >
+          <div className="flex items-start gap-4">
+            <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#FECDD3] bg-white text-[#BE123C]">
+              <ShieldAlert className="h-6 w-6" />
             </span>
-            {threatenedOrders.map((order) => (
-              <span
-                key={order.orderId}
-                className="rounded-md bg-rose-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white"
-              >
-                {order.orderCode}
-              </span>
-            ))}
-            {delayedCount > 0 && (
-              <span className="rounded-md border border-rose-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-rose-700">
-                Cutoff Breach Detected
-              </span>
-            )}
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-bold uppercase tracking-wider text-[#BE123C]">
+                  Profit Shield Alert
+                </span>
+                {threatenedOrders.map((order) => (
+                  <span
+                    key={order.orderId}
+                    className="rounded-lg bg-[#BE123C] px-2.5 py-0.5 font-mono text-sm font-bold text-white"
+                  >
+                    {order.orderCode}
+                  </span>
+                ))}
+              </div>
+
+              <p className="mt-1.5 text-base font-bold text-[#111827]">
+                <AnimatedNumber
+                  value={pkrAtRisk}
+                  format={formatPkr}
+                  className="text-[#BE123C]"
+                />{" "}
+                in buyer penalties &amp; scrap exposure across{" "}
+                {threatenedOrders.length || 1} impacted order
+                {threatenedOrders.length === 1 ? "" : "s"}.
+              </p>
+
+              <p className="mt-1 text-base text-[#374151]">
+                {pendingApprovalCount > 0
+                  ? `${pendingApprovalCount} AI recovery proposal${
+                      pendingApprovalCount > 1 ? "s are" : " is"
+                    } paused at AWS Step Functions HITL gates awaiting your approval.`
+                  : "Review impacted production orders and approve recovery actions."}
+              </p>
+            </div>
           </div>
 
-          <p className="mt-1 text-sm font-semibold text-slate-900">
-            <span className="font-mono font-bold text-rose-700 tabular-nums">
-              {formatPkr(pkrAtRisk)}
-            </span>{" "}
-            in buyer penalties &amp; scrap exposure across{" "}
-            {threatenedOrders.length || 1} impacted order
-            {threatenedOrders.length === 1 ? "" : "s"}.
-          </p>
-
-          <p className="mt-0.5 text-xs text-slate-600">
-            {pendingApprovalCount > 0
-              ? `${pendingApprovalCount} AI recovery proposal${
-                  pendingApprovalCount > 1 ? "s are" : " is"
-                } paused at AWS Step Functions HITL gates awaiting your approval.`
-              : "Review impacted production orders and approve recovery actions."}
-          </p>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        onClick={onReviewOptions}
-        className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-rose-700 cursor-pointer"
-      >
-        <span>Review Recovery Options</span>
-        <ArrowRight className="h-3.5 w-3.5" />
-      </button>
-    </div>
+          <motion.button
+            type="button"
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+            onClick={onReviewOptions}
+            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#BE123C] px-5 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#9F1239] cursor-pointer"
+          >
+            <span>Review Recovery Options</span>
+            <ArrowRight className="h-4 w-4" />
+          </motion.button>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

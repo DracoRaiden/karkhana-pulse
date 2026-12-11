@@ -2,9 +2,10 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
-  ArrowUpRight,
+  ArrowRight,
   Camera,
   CheckCircle2,
   Loader2,
@@ -102,9 +103,13 @@ function resolveAudioUploadMeta(rawMimeType: string | undefined): {
   return { extension: "webm", contentType: "audio/webm" };
 }
 
+const RECORDING_EQ_PEAKS = [0.45, 0.95, 0.65, 1, 0.72, 0.9, 0.5];
+
 export function FloorMasterClient() {
+  const prefersReducedMotion = useReducedMotion();
   const { state, applySnapshot, pushToast } = useWorkshopSync();
 
+  const [showContextBanner, setShowContextBanner] = useState<boolean>(true);
   const [station, setStation] = useState<ProductionStage>("STITCHING");
   const [submittedBy, setSubmittedBy] = useState<string>("Master Tariq");
   const [messageText, setMessageText] = useState<string>("");
@@ -158,7 +163,6 @@ export function FloorMasterClient() {
     );
   }, [state?.floorEvents]);
 
-  // Auto-scroll to bottom when new events appear
   useEffect(() => {
     feedEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [floorEvents.length]);
@@ -176,7 +180,6 @@ export function FloorMasterClient() {
     }
   };
 
-  // Clean up object URLs, recorder & microphone tracks on unmount
   useEffect(() => {
     return () => {
       if (recordingTimerRef.current) {
@@ -191,7 +194,7 @@ export function FloorMasterClient() {
           recorder.onerror = null;
           recorder.stop();
         } catch {
-          // Ignore recorder teardown errors on unmount
+          // Ignore recorder teardown errors
         }
       }
       mediaRecorderRef.current = null;
@@ -207,7 +210,6 @@ export function FloorMasterClient() {
     };
   }, [imagePreviewLocalUrl]);
 
-  // Advance pipeline step indicator smoothly during submission
   useEffect(() => {
     if (!submitting) return;
     const t1 = setTimeout(() => setPipelineStepIndex(2), 450);
@@ -347,12 +349,11 @@ export function FloorMasterClient() {
         audioChunksRef.current = [];
         setIsRecording(false);
         setMicNotice(
-          "Voice recording interrupted by browser. Please try again or type Roman Urdu below.",
+          "Voice recording interrupted by browser. Try again or type Roman Urdu below.",
         );
       };
 
       recorder.onstop = async () => {
-        // Immediately release microphone hardware so the OS red mic indicator turns off
         stopMediaStream();
         mediaRecorderRef.current = null;
 
@@ -377,7 +378,11 @@ export function FloorMasterClient() {
             contentType,
             mediaType: "audio",
           });
-          await uploadFileToPresignedUrl(presigned.uploadUrl, blob, contentType);
+          await uploadFileToPresignedUrl(
+            presigned.uploadUrl,
+            blob,
+            contentType,
+          );
           setAudioS3Key(presigned.s3Key);
           setAudioDurationSec(duration);
           pushToast({
@@ -533,11 +538,14 @@ export function FloorMasterClient() {
             contentType,
             mediaType: "image",
           });
-          await uploadFileToPresignedUrl(presigned.uploadUrl, blob, contentType);
+          await uploadFileToPresignedUrl(
+            presigned.uploadUrl,
+            blob,
+            contentType,
+          );
           uploadedSampleKey = presigned.s3Key;
         }
       } catch {
-        // Fail gracefully to text-only if sample photo fetch/upload is unavailable
         uploadedSampleKey = null;
       } finally {
         setUploadingImage(false);
@@ -570,58 +578,74 @@ export function FloorMasterClient() {
         : null;
 
   return (
-    <div className="flex min-h-[calc(100dvh-104px)] w-full flex-col items-center overflow-x-hidden md:justify-center md:px-4 md:py-6 lg:min-h-[calc(100dvh-61px)]">
-      {/* Mobile full-bleed / Desktop sleek phone-panel frame */}
-      <div className="flex h-[calc(100dvh-104px)] w-full max-w-full flex-col overflow-hidden bg-white md:h-[min(780px,calc(100dvh-108px))] md:max-w-[460px] md:rounded-3xl md:border md:border-slate-200 md:shadow-lg md:shadow-slate-900/5">
-        {/* Compact Floor Header */}
-        <div className="shrink-0 border-b border-slate-200 bg-white px-3.5 pt-3 pb-2.5">
+    <div className="flex min-h-[calc(100dvh-100px)] w-full flex-col items-center overflow-x-clip md:justify-center md:px-4 md:py-6">
+      {/* Mobile full-bleed / Desktop crisp phone frame */}
+      <div className="flex h-[calc(100dvh-100px)] w-full max-w-full flex-col overflow-hidden bg-white md:h-[min(820px,calc(100dvh-124px))] md:max-w-[500px] md:rounded-3xl md:border md:border-[#E2DFD7] md:shadow-xl md:shadow-[#111827]/8">
+        {/* Friendly Dismissible Context Banner */}
+        {showContextBanner && (
+          <div className="shrink-0 border-b border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 text-sm leading-snug text-[#065F46]">
+                <p className="font-bold">Floor Master Mode</p>
+                <p className="mt-0.5 text-[#065F46]/90">
+                  Speak in Urdu, snap a defect photo, or tap a test scenario
+                  below — watch the Owner board update live.
+                </p>
+                <Link
+                  href="/owner"
+                  className="mt-1.5 inline-flex items-center gap-1 font-bold text-[#065F46] underline decoration-[#065F46]/40 underline-offset-4 hover:text-[#047857]"
+                >
+                  <span>View Owner Board</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowContextBanner(false)}
+                aria-label="Dismiss floor tip"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#065F46] hover:bg-white/60 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Clean Floor Header */}
+        <div className="shrink-0 border-b border-[#E2DFD7] bg-white px-4 pt-3.5 pb-3">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                <h1 className="truncate text-sm font-bold tracking-tight text-slate-900">
-                  Floor Master Intake
-                </h1>
-              </div>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                Voice, photo, or Roman Urdu updates
+              <h1 className="truncate text-lg font-bold tracking-tight text-[#111827]">
+                Floor Master Intake
+              </h1>
+              <p className="text-sm text-[#4B5563]">
+                Voice, photo, or Roman Urdu
               </p>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              {/* Supervisor Selector */}
-              <label className="relative flex items-center">
-                <User className="pointer-events-none absolute left-2 h-3 w-3 text-slate-400" />
-                <select
-                  aria-label="Select floor supervisor"
-                  value={submittedBy}
-                  onChange={(e) => setSubmittedBy(e.target.value)}
-                  className="h-8 max-w-[122px] truncate rounded-lg border border-slate-200 bg-slate-50 pr-2 pl-6 text-xs font-semibold text-slate-800 focus:border-slate-400 focus:bg-white focus:outline-none sm:max-w-none"
-                >
-                  {supervisors.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <Link
-                href="/owner"
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
-                title="Switch to Owner Control Room"
+            {/* Supervisor Selector */}
+            <label className="relative flex shrink-0 items-center">
+              <User className="pointer-events-none absolute left-3 h-4 w-4 text-[#065F46]" />
+              <select
+                aria-label="Select floor supervisor"
+                value={submittedBy}
+                onChange={(e) => setSubmittedBy(e.target.value)}
+                className="min-h-11 max-w-[165px] truncate rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] pr-3 pl-9 text-sm font-semibold text-[#111827] focus:border-[#065F46] focus:bg-white focus:outline-none"
               >
-                <span>Owner</span>
-                <ArrowUpRight className="h-3 w-3" />
-              </Link>
-            </div>
+                {supervisors.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
-          {/* Station Picker Pills */}
+          {/* Generous Station Picker Pills with Sliding Active Pill */}
           <div
             role="radiogroup"
             aria-label="Production station"
-            className="mt-2.5 grid grid-cols-4 gap-1.5"
+            className="mt-3 grid grid-cols-4 gap-1.5"
           >
             {STATIONS.map((st) => {
               const active = station === st.id;
@@ -632,35 +656,42 @@ export function FloorMasterClient() {
                   role="radio"
                   aria-checked={active}
                   onClick={() => setStation(st.id)}
-                  className={`h-8 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  className={`relative min-h-11 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
                     active
-                      ? "bg-slate-900 text-white shadow-xs"
-                      : "border border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      ? "text-white"
+                      : "border border-[#E2DFD7] bg-[#F7F6F2] text-[#374151] hover:bg-[#EFECE4] hover:text-[#111827]"
                   }`}
                 >
-                  {st.label}
+                  {active && (
+                    <motion.span
+                      layoutId="floor-station-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-xl bg-[#065F46] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">{st.label}</span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* WhatsApp-Style Live Event Feed */}
-        <div className="kp-scroll flex-1 overflow-y-auto bg-slate-100/75 px-3.5 py-4">
+        {/* WhatsApp-Inspired Live Event Feed */}
+        <div className="kp-scroll flex-1 overflow-y-auto bg-[#F7F6F2] px-4 py-4">
           {floorEvents.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center text-center">
-              <p className="text-xs font-semibold text-slate-600">
+            <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+              <p className="text-base font-bold text-[#111827]">
                 No floor updates logged yet
               </p>
-              <p className="mt-1 max-w-[240px] text-[11px] text-slate-500">
+              <p className="mt-1.5 max-w-[280px] text-base leading-relaxed text-[#4B5563]">
                 Record a Roman Urdu voice note, snap a defect photo, or tap a
                 Quick Demo Scenario below.
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               <div className="flex justify-center">
-                <span className="rounded-full border border-slate-200/80 bg-white/90 px-2.5 py-0.5 text-[10px] font-medium text-slate-500">
+                <span className="rounded-full border border-[#E2DFD7] bg-white px-3.5 py-1 text-sm font-semibold text-[#4B5563]">
                   Today · Live Floor Feed ({floorEvents.length})
                 </span>
               </div>
@@ -677,22 +708,20 @@ export function FloorMasterClient() {
           )}
         </div>
 
-        {/* Interactive Pipeline Progress Pill */}
+        {/* Pipeline Progress Bar */}
         {activePipelineLabel && (
-          <div className="shrink-0 border-t border-indigo-100 bg-indigo-50/90 px-3.5 py-2">
+          <div className="shrink-0 border-t border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-indigo-900">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+              <div className="flex items-center gap-2 text-sm font-bold text-[#065F46]">
+                <Loader2 className="h-4 w-4 animate-spin" />
                 <span>{activePipelineLabel}…</span>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 {PIPELINE_STEPS.map((step, idx) => (
                   <span
                     key={step}
-                    className={`h-1.5 w-4 rounded-full transition-colors ${
-                      idx <= pipelineStepIndex
-                        ? "bg-indigo-600"
-                        : "bg-indigo-200"
+                    className={`h-2 w-5 rounded-full transition-colors ${
+                      idx <= pipelineStepIndex ? "bg-[#065F46]" : "bg-[#A7F3D0]"
                     }`}
                   />
                 ))}
@@ -705,93 +734,138 @@ export function FloorMasterClient() {
         <QuickScenarioStrip
           expanded={scenariosExpanded}
           onToggle={() => setScenariosExpanded((v) => !v)}
-          disabled={submitting || uploadingImage || uploadingAudio || isRecording}
+          disabled={
+            submitting || uploadingImage || uploadingAudio || isRecording
+          }
           onTriggerScenario={handleTriggerScenario}
         />
 
-        {/* Sticky Bottom Multimodal Composer */}
-        <div className="shrink-0 border-t border-slate-200 bg-white px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {/* Graceful microphone fallback notice */}
+        {/* Sticky Bottom Multimodal Composer (48px+ Controls & 16px Input) */}
+        <div className="shrink-0 border-t border-[#E2DFD7] bg-white px-3.5 pt-3 pb-[max(0.85rem,env(safe-area-inset-bottom))]">
           {micNotice && (
-            <div className="mb-2 flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-              <div className="flex items-start gap-1.5">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+            <div className="mb-2.5 flex items-start justify-between gap-2 rounded-xl border border-[#FDE68A] bg-[#FEF3C7] px-3.5 py-2.5 text-sm text-[#92400E]">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
                 <span>{micNotice}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setMicNotice(null)}
-                className="text-amber-600 hover:text-amber-900 cursor-pointer"
+                className="text-[#92400E] hover:text-[#78350F] cursor-pointer"
                 aria-label="Dismiss microphone notice"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
           )}
 
-          {/* Active recording bar */}
-          {isRecording && (
-            <div className="mb-2 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-3 py-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-rose-700">
-                <span className="animate-rec-pulse h-2.5 w-2.5 rounded-full bg-rose-600" />
-                <span>Recording Roman Urdu voice note…</span>
-              </div>
-              <span className="font-mono text-xs font-bold text-rose-700 tabular-nums">
-                {formatTimer(recordingSec)}
-              </span>
-            </div>
-          )}
+          <AnimatePresence>
+            {isRecording && (
+              <motion.div
+                key="recording-eq-bar"
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.98 }}
+                transition={{ duration: 0.2 }}
+                className="mb-2.5 flex items-center justify-between gap-3 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3.5 py-2.5"
+              >
+                <div className="flex min-w-0 items-center gap-2.5 text-sm font-bold text-[#BE123C]">
+                  <span className="animate-rec-pulse h-3 w-3 shrink-0 rounded-full bg-[#BE123C]" />
+                  <span className="truncate">Recording Roman Urdu…</span>
+                </div>
 
-          {/* Uploaded attachment chips (photo & audio) */}
+                <div className="flex shrink-0 items-center gap-3">
+                  {/* Live bouncing equalizer bars while MediaRecorder is active */}
+                  <div
+                    aria-hidden="true"
+                    className="flex h-5 items-end gap-[3px]"
+                  >
+                    {RECORDING_EQ_PEAKS.map((peak, idx) => (
+                      <motion.span
+                        key={idx}
+                        className="h-full w-[3px] origin-bottom rounded-full bg-[#BE123C]"
+                        animate={
+                          prefersReducedMotion
+                            ? { scaleY: peak * 0.7 }
+                            : {
+                                scaleY: [
+                                  Math.max(0.22, peak * 0.3),
+                                  peak,
+                                  Math.max(0.25, peak * 0.4),
+                                ],
+                              }
+                        }
+                        transition={
+                          prefersReducedMotion
+                            ? { duration: 0.2 }
+                            : {
+                                duration: 0.5 + idx * 0.055,
+                                repeat: Infinity,
+                                repeatType: "mirror",
+                                ease: "easeInOut",
+                                delay: idx * 0.06,
+                              }
+                        }
+                      />
+                    ))}
+                  </div>
+
+                  <span className="font-mono text-sm font-bold text-[#BE123C] tabular-nums">
+                    {formatTimer(recordingSec)}
+                  </span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           {(imagePreviewLocalUrl || audioS3Key) && (
-            <div className="mb-2 flex flex-wrap items-center gap-2">
+            <div className="mb-2.5 flex flex-wrap items-center gap-2">
               {imagePreviewLocalUrl && (
-                <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-1 pr-2 pl-1.5">
+                <div className="inline-flex items-center gap-2.5 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] py-1.5 pr-2.5 pl-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={imagePreviewLocalUrl}
                     alt="Attached defect preview"
-                    className="h-8 w-8 rounded-lg object-cover"
+                    className="h-9 w-9 rounded-lg object-cover"
                   />
                   <div className="min-w-0">
-                    <p className="max-w-[130px] truncate text-[11px] font-semibold text-slate-800">
+                    <p className="max-w-[140px] truncate text-sm font-semibold text-[#111827]">
                       {imageFilename || "Defect photo"}
                     </p>
-                    <p className="text-[10px] text-emerald-700">
-                      {uploadingImage ? "Uploading…" : "Ready to send"}
+                    <p className="text-sm text-[#047857]">
+                      {uploadingImage ? "Uploading…" : "Ready"}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={clearImageAttachment}
-                    className="rounded-md p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
+                    className="rounded-lg p-1.5 text-[#4B5563] hover:bg-[#EFECE4] cursor-pointer"
                     aria-label="Remove attached photo"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
               )}
 
               {audioS3Key && (
-                <div className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                  <span className="font-mono text-[11px] font-semibold text-emerald-900 tabular-nums">
-                    Voice note ({formatTimer(audioDurationSec)})
+                <div className="inline-flex items-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2">
+                  <CheckCircle2 className="h-4 w-4 text-[#047857]" />
+                  <span className="font-mono text-sm font-semibold text-[#065F46] tabular-nums">
+                    Voice ({formatTimer(audioDurationSec)})
                   </span>
                   <button
                     type="button"
                     onClick={clearAudioAttachment}
-                    className="rounded-md p-0.5 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-900 cursor-pointer"
+                    className="rounded-lg p-1 text-[#065F46] hover:bg-white/60 cursor-pointer"
                     aria-label="Remove voice note"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
               )}
             </div>
           )}
 
-          {/* Hidden Camera / Image Picker */}
           <input
             ref={fileInputRef}
             type="file"
@@ -801,68 +875,65 @@ export function FloorMasterClient() {
             onChange={handleImageSelected}
           />
 
-          {/* Composer Row */}
-          <form onSubmit={handleSend} className="flex items-center gap-1.5">
-            {/* Voice Note Button */}
+          {/* Composer Row: 48px+ Controls & 16px Input */}
+          <form onSubmit={handleSend} className="flex items-center gap-2">
             <button
               type="button"
               onClick={handleToggleVoiceRecord}
               disabled={submitting || uploadingAudio}
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-all cursor-pointer disabled:opacity-50 ${
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border transition-all cursor-pointer disabled:opacity-50 ${
                 isRecording
-                  ? "border-rose-500 bg-rose-600 text-white shadow-sm"
-                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
+                  ? "border-[#BE123C] bg-[#BE123C] text-white shadow-sm"
+                  : "border-[#E2DFD7] bg-[#F7F6F2] text-[#111827] hover:border-[#065F46]/40 hover:bg-[#ECFDF5]"
               }`}
               title={isRecording ? "Stop recording" : "Record voice note"}
               aria-label={isRecording ? "Stop recording" : "Record voice note"}
             >
               {isRecording ? (
-                <Square className="h-4 w-4 fill-current" />
+                <Square className="h-5 w-5 fill-current" />
               ) : uploadingAudio ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-5 w-5 animate-spin" />
               ) : (
                 <Mic className="h-5 w-5" />
               )}
             </button>
 
-            {/* Camera / Defect Photo Button */}
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={submitting || uploadingImage || isRecording}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] text-[#111827] transition-colors hover:border-[#065F46]/40 hover:bg-[#ECFDF5] cursor-pointer disabled:opacity-50"
               title="Snap or attach defect photo"
               aria-label="Snap or attach defect photo"
             >
               {uploadingImage ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-5 w-5 animate-spin" />
               ) : (
                 <Camera className="h-5 w-5" />
               )}
             </button>
 
-            {/* Roman Urdu / English Text Input */}
+            {/* 16px text-base prevents iOS Safari auto-zoom */}
             <input
               type="text"
               value={messageText}
               onChange={(e) => setMessageText(e.target.value)}
               disabled={submitting || isRecording}
-              placeholder="Roman Urdu or English update…"
-              className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none disabled:opacity-60"
+              placeholder="Urdu or English update…"
+              className="h-12 min-w-0 flex-1 rounded-xl border border-[#CFCBC0] bg-[#F7F6F2] px-3.5 text-base text-[#111827] placeholder:text-[#6B7280] focus:border-[#065F46] focus:bg-white focus:outline-none disabled:opacity-60"
             />
 
-            {/* Send Button */}
             <button
               type="submit"
               disabled={!canSend}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-xs transition-all hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 cursor-pointer"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#065F46] text-white shadow-xs transition-all hover:bg-[#047857] disabled:cursor-not-allowed disabled:bg-[#EFECE4] disabled:text-[#6B7280] cursor-pointer"
               title="Send floor update"
               aria-label="Send floor update"
             >
               {submitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-5 w-5 animate-spin" />
               ) : (
-                <Send className="h-4 w-4" />
+                <Send className="h-5 w-5" />
               )}
             </button>
           </form>
