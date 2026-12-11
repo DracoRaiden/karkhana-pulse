@@ -25,9 +25,12 @@ from aws_cdk import (
     Duration,
     RemovalPolicy,
     Stack,
+    aws_amplify as amplify,
     aws_apigatewayv2 as apigwv2,
     aws_apigatewayv2_integrations as apigwv2_integrations,
     aws_dynamodb as dynamodb,
+    aws_events as events,
+    aws_events_targets as events_targets,
     aws_iam as iam,
     aws_lambda as _lambda,
     aws_lambda_event_sources as lambda_events,
@@ -686,6 +689,88 @@ class KarkhanaCoreStack(Stack):
             )
 
         # ---------------------------------------------------------------------
+        # 5C. Phase 5: EventBridge 5-Minute Demo Warm-Up Rule + AWS Amplify PWA
+        # ---------------------------------------------------------------------
+        http_base_url = (self.http_api.url or "").rstrip("/")
+
+        self.demo_warmup_rule = events.Rule(
+            self,
+            "DemoWarmupRule",
+            rule_name=f"karkhana-demo-warmup-{stage_env}",
+            description="Keeps BackendApiFn and HitlRegisterTokenFn warm every 5 minutes for zero stage cold starts",
+            schedule=events.Schedule.rate(Duration.minutes(5)),
+            enabled=True,
+        )
+        self.demo_warmup_rule.add_target(
+            events_targets.LambdaFunction(
+                self.backend_api_fn,
+                event=events.RuleTargetInput.from_object(
+                    {
+                        "version": "2.0",
+                        "routeKey": "GET /health",
+                        "rawPath": "/health",
+                        "rawQueryString": "",
+                        "headers": {"host": "warmup.internal"},
+                        "requestContext": {
+                            "http": {
+                                "method": "GET",
+                                "path": "/health",
+                                "protocol": "HTTP/1.1",
+                                "sourceIp": "127.0.0.1",
+                                "userAgent": "EventBridgeWarmup",
+                            }
+                        },
+                        "isBase64Encoded": False,
+                    }
+                ),
+            )
+        )
+        self.demo_warmup_rule.add_target(
+            events_targets.LambdaFunction(
+                self.hitl_register_token_fn,
+                event=events.RuleTargetInput.from_object({"warmup": True}),
+            )
+        )
+
+        self.amplify_app = amplify.CfnApp(
+            self,
+            "KarkhanaAmplifyPwaApp",
+            name=f"karkhana-pulse-pwa-{stage_env}",
+            platform="WEB",
+            environment_variables=[
+                amplify.CfnApp.EnvironmentVariableProperty(
+                    name="NEXT_PUBLIC_API_URL",
+                    value=http_base_url,
+                ),
+                amplify.CfnApp.EnvironmentVariableProperty(
+                    name="NEXT_PUBLIC_WS_URL",
+                    value=self.ws_stage.url,
+                ),
+            ],
+            custom_rules=[
+                amplify.CfnApp.CustomRuleProperty(
+                    source="/floor",
+                    target="/floor/index.html",
+                    status="200",
+                ),
+                amplify.CfnApp.CustomRuleProperty(
+                    source="/owner",
+                    target="/owner/index.html",
+                    status="200",
+                ),
+            ],
+        )
+
+        self.amplify_main_branch = amplify.CfnBranch(
+            self,
+            "KarkhanaAmplifyMainBranch",
+            app_id=self.amplify_app.attr_app_id,
+            branch_name="main",
+            stage="PRODUCTION",
+            enable_auto_build=False,
+        )
+
+        # ---------------------------------------------------------------------
         # 6. Scoped Least-Privilege IAM Dev User for Partner B (`STORAGE_MODE=aws`)
         # ---------------------------------------------------------------------
         self.partner_b_user = iam.User(
@@ -775,8 +860,6 @@ class KarkhanaCoreStack(Stack):
         # ---------------------------------------------------------------------
         # 7. CloudFormation Outputs (1-to-1 Mapping to `.env.example`)
         # ---------------------------------------------------------------------
-        http_base_url = (self.http_api.url or "").rstrip("/")
-
         CfnOutput(self, "AwsRegion", value=self.region)
         CfnOutput(self, "BedrockModelId", value="global.amazon.nova-2-lite-v1:0")
         CfnOutput(self, "BedrockSttModelId", value="mistral.voxtral-small-24b-2507")
@@ -792,3 +875,11 @@ class KarkhanaCoreStack(Stack):
         CfnOutput(self, "PartnerBIamUserName", value=self.partner_b_user.user_name)
         CfnOutput(self, "MultimodalAiFunctionName", value=self.multimodal_ai_fn.function_name)
         CfnOutput(self, "BackendApiFunctionName", value=self.backend_api_fn.function_name)
+        CfnOutput(self, "WarmupRuleName", value=self.demo_warmup_rule.rule_name)
+        CfnOutput(self, "AmplifyAppId", value=self.amplify_app.attr_app_id)
+        CfnOutput(self, "AmplifyBranchName", value=self.amplify_main_branch.branch_name)
+        CfnOutput(
+            self,
+            "PublicFrontendUrl",
+            value=f"https://main.{self.amplify_app.attr_default_domain}",
+        )

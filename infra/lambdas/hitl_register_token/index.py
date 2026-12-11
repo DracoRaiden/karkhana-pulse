@@ -44,6 +44,9 @@ def _to_ddb_safe(value: Any) -> Any:
 
 
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
+    if event.get("warmup"):
+        return {"warm": True}
+
     task_token = event["taskToken"]
     execution_arn = event["stepFunctionExecutionArn"]
     approval_input = event.get("approval") or {}

@@ -44,6 +44,25 @@ python infra\scripts\phase3_verify.py
 
 # Phase 4 Public Deployed Backend API Verification (all 7 locked endpoints live on AWS)
 python infra\scripts\phase4_verify.py
+
+# Phase 5 Build & Publish Next.js PWA to AWS Amplify Hosting + Final Stage-Ready Verification
+python infra\scripts\deploy_amplify.py
+python infra\scripts\phase5_verify.py
+```
+
+## Live Public Production URLs (`ap-southeast-2`)
+
+- **Public PWA Home:** `https://main.d1mkn842h6a8wz.amplifyapp.com/`
+- **Demo Role Chooser:** `https://main.d1mkn842h6a8wz.amplifyapp.com/demo/`
+- **Floor Master PWA:** `https://main.d1mkn842h6a8wz.amplifyapp.com/floor/`
+- **Owner Control Tower:** `https://main.d1mkn842h6a8wz.amplifyapp.com/owner/`
+- **Public HTTPS API:** `https://hg227zbjs9.execute-api.ap-southeast-2.amazonaws.com`
+- **Public Live WebSocket:** `wss://501cc5xl4a.execute-api.ap-southeast-2.amazonaws.com/live`
+
+### Post-Hackathon Cost Control (Optional)
+```powershell
+# Disable the 5-minute warm-up rule after judging concludes
+aws events disable-rule --name karkhana-demo-warmup-dev --region ap-southeast-2
 ```
 
 ## Phase 2 Multimodal AWS AI Endpoints & Python SDK (`infra/aws_ai/`)
