@@ -38,6 +38,11 @@ import { KanbanBoard } from "@/components/owner/KanbanBoard";
 import { OrderDetailDrawer } from "@/components/owner/OrderDetailDrawer";
 import { ApprovalsPanel } from "@/components/owner/ApprovalsPanel";
 import { KarigarWagesStockPanel } from "@/components/owner/KarigarWagesStockPanel";
+import {
+  CashAdvanceAndShiftPanel,
+  PriceCreepAlertsBanner,
+  SupplierBillScannerCard,
+} from "@/components/owner/OwnerOperationsPanels";
 import { BootstrapPanel } from "@/components/owner/BootstrapPanel";
 import { FloorQrModal } from "@/components/shared/FloorQrModal";
 
@@ -572,27 +577,67 @@ export function OwnerControlClient() {
             />
           )}
 
+          {/* Price-Creep Alert Banner (shown across Owner workspace when active) */}
+          {(state?.priceCreepAlerts?.length ?? 0) > 0 && (
+            <PriceCreepAlertsBanner alerts={state?.priceCreepAlerts ?? []} />
+          )}
+
           {/* PANEL 3: WAGES & STOCK */}
           {activePanel === "wages-stock" && (
-            <KarigarWagesStockPanel
-              workers={state?.workers ?? []}
-              stock={state?.stock ?? []}
-              pendingApprovals={pendingApprovals}
-              referenceIso={state?.lastUpdated}
-              onReviewApproval={(approvalId) =>
-                openApprovalsPanel(approvalId, "pending")
-              }
-              onPaySlipCopied={(workerName, lang) =>
-                pushToast({
-                  title: "WhatsApp Pay Slip copied",
-                  description: `${workerName}'s ${
-                    lang === "romanUrdu" ? "Roman Urdu" : "English"
-                  } pay slip is ready to paste.`,
-                  tone: "success",
-                  durationMs: 3500,
-                })
-              }
-            />
+            <div className="space-y-6">
+              <SupplierBillScannerCard
+                alerts={state?.priceCreepAlerts ?? []}
+                onStateUpdated={(snap, summary) => {
+                  applySnapshot(snap);
+                  pushToast({
+                    title: "Supplier bill processed",
+                    description: summary,
+                    tone: (snap.priceCreepAlerts?.length ?? 0) > 0 ? "warning" : "success",
+                    durationMs: 5000,
+                  });
+                }}
+                onError={(title, detail) =>
+                  pushToast({ title, description: detail, tone: "error" })
+                }
+              />
+
+              <CashAdvanceAndShiftPanel
+                advances={state?.cashAdvances ?? []}
+                attendanceLogs={state?.attendanceLogs ?? []}
+                onStateUpdated={(snap, summary) => {
+                  applySnapshot(snap);
+                  pushToast({
+                    title: "Payroll updated",
+                    description: summary,
+                    tone: "success",
+                    durationMs: 4500,
+                  });
+                }}
+                onError={(title, detail) =>
+                  pushToast({ title, description: detail, tone: "error" })
+                }
+              />
+
+              <KarigarWagesStockPanel
+                workers={state?.workers ?? []}
+                stock={state?.stock ?? []}
+                pendingApprovals={pendingApprovals}
+                referenceIso={state?.lastUpdated}
+                onReviewApproval={(approvalId) =>
+                  openApprovalsPanel(approvalId, "pending")
+                }
+                onPaySlipCopied={(workerName, lang) =>
+                  pushToast({
+                    title: "WhatsApp Pay Slip copied",
+                    description: `${workerName}'s ${
+                      lang === "romanUrdu" ? "Roman Urdu" : "English"
+                    } pay slip is ready to paste.`,
+                    tone: "success",
+                    durationMs: 3500,
+                  })
+                }
+              />
+            </div>
           )}
 
           {/* PANEL 4: SETUP */}

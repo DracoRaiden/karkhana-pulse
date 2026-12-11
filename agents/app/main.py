@@ -32,6 +32,7 @@ from agents.app.graph.workflow import (
 from agents.app.services.aws_hitl_bridge import StepFunctionsHitlBridge
 from agents.app.services.aws_state_repo import DynamoDbWorkshopStateRepo
 from agents.app.services.bedrock_client import BedrockClient
+from agents.app.services.cash_advance_service import record_cash_advance
 from agents.app.services.fallback_parser import (
     BootstrapParser,
     DeterministicLocalParser,
@@ -50,6 +51,10 @@ from agents.app.services.media_loader import (
     guess_content_type,
     sanitize_s3_key,
 )
+from agents.app.services.rekognition_attendance import (
+    clock_worker_with_selfie,
+    enroll_worker_face,
+)
 from agents.app.services.state_repo import (
     LocalWorkshopStateRepo,
     PKT,
@@ -59,14 +64,23 @@ from agents.app.services.stt_service import (
     SpeechToTextService,
     create_stt_service,
 )
+from agents.app.services.supplier_bill_service import process_supplier_bill
 from agents.app.services.ws_manager import ConnectionManager
 from contracts.schemas import (
     ApprovalDecisionRequest,
     ApprovalDecisionResponse,
+    AttendanceClockRequest,
+    AttendanceClockResponse,
+    AttendanceEnrollRequest,
+    AttendanceEnrollResponse,
     BootstrapRequest,
     BootstrapResponse,
+    CashAdvanceRequest,
+    CashAdvanceResponse,
     FloorEventRequest,
     FloorEventResponse,
+    SupplierBillRequest,
+    SupplierBillResponse,
     UploadUrlRequest,
     UploadUrlResponse,
     WebSocketEventType,
@@ -460,6 +474,139 @@ def create_app(
 
         return ApprovalDecisionResponse(
             approval=public_card,
+            updated_state=updated_state,
+        )
+
+    # -----------------------------------------------------------------------
+    # 7B. Supplier Bill OCR + Price-Creep Alerts
+    # -----------------------------------------------------------------------
+    @api.post(
+        "/api/supplier-bill",
+        response_model=SupplierBillResponse,
+        response_model_by_alias=True,
+    )
+    async def ingest_supplier_bill(req: SupplierBillRequest) -> SupplierBillResponse:
+        snapshot = repo.get_snapshot()
+        try:
+            vendor_name, items_processed, alerts, mutated_skus = process_supplier_bill(
+                req=req,
+                snapshot=snapshot,
+                app_settings=cfg,
+                media_loader=loader,
+                bedrock_client=bedrock,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        updated_state = repo.save_snapshot(snapshot)
+        stock_by_sku = {s.sku: s for s in updated_state.stock}
+        for sku in mutated_skus:
+            if sku in stock_by_sku:
+                await ws_manager.broadcast(
+                    WebSocketEventType.STOCK_UPDATED,
+                    stock_by_sku[sku].model_dump(by_alias=True, mode="json"),
+                )
+        return SupplierBillResponse(
+            vendor_name=vendor_name,
+            items_processed=items_processed,
+            price_creep_alerts=alerts,
+            updated_state=updated_state,
+        )
+
+    # -----------------------------------------------------------------------
+    # 7C. Selfie Shift Attendance (AWS Rekognition + Browser GPS Geofence)
+    # -----------------------------------------------------------------------
+    @api.post(
+        "/api/attendance/enroll",
+        response_model=AttendanceEnrollResponse,
+        response_model_by_alias=True,
+    )
+    async def enroll_attendance_face(req: AttendanceEnrollRequest) -> AttendanceEnrollResponse:
+        snapshot = repo.get_snapshot()
+        worker = next(
+            (w for w in snapshot.workers if w.worker_id.upper() == req.worker_id.strip().upper()),
+            None,
+        )
+        if worker is None:
+            raise HTTPException(status_code=404, detail=f"Worker '{req.worker_id}' not found.")
+
+        image_bytes = loader.load_bytes(req.image_s3_key)
+        if not image_bytes:
+            raise HTTPException(status_code=400, detail="Could not load uploaded selfie image.")
+
+        try:
+            face_id, collection_id = enroll_worker_face(worker, image_bytes, app_settings=cfg)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        updated_state = repo.save_snapshot(snapshot)
+        await ws_manager.broadcast(
+            WebSocketEventType.WAGE_UPDATED,
+            worker.model_dump(by_alias=True, mode="json"),
+        )
+        return AttendanceEnrollResponse(
+            worker=worker,
+            face_id=face_id,
+            rekognition_collection=collection_id,
+            updated_state=updated_state,
+        )
+
+    @api.post(
+        "/api/attendance/clock",
+        response_model=AttendanceClockResponse,
+        response_model_by_alias=True,
+    )
+    async def clock_attendance_selfie(req: AttendanceClockRequest) -> AttendanceClockResponse:
+        image_bytes = loader.load_bytes(req.image_s3_key)
+        if not image_bytes:
+            raise HTTPException(status_code=400, detail="Could not load uploaded selfie image.")
+
+        snapshot = repo.get_snapshot()
+        try:
+            log, worker = clock_worker_with_selfie(
+                req=req,
+                image_bytes=image_bytes,
+                snapshot=snapshot,
+                app_settings=cfg,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        updated_state = repo.save_snapshot(snapshot)
+        await ws_manager.broadcast(
+            WebSocketEventType.WAGE_UPDATED,
+            worker.model_dump(by_alias=True, mode="json"),
+        )
+        return AttendanceClockResponse(
+            log=log,
+            worker=worker,
+            updated_state=updated_state,
+        )
+
+    # -----------------------------------------------------------------------
+    # 7D. Chat for Cash Advances (Payroll Deduction)
+    # -----------------------------------------------------------------------
+    @api.post(
+        "/api/payroll/advance",
+        response_model=CashAdvanceResponse,
+        response_model_by_alias=True,
+    )
+    async def create_cash_advance(req: CashAdvanceRequest) -> CashAdvanceResponse:
+        snapshot = repo.get_snapshot()
+        try:
+            advance, worker, net_payable = record_cash_advance(req, snapshot)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        updated_state = repo.save_snapshot(snapshot)
+        await ws_manager.broadcast(
+            WebSocketEventType.WAGE_UPDATED,
+            worker.model_dump(by_alias=True, mode="json"),
+        )
+        return CashAdvanceResponse(
+            advance=advance,
+            worker=worker,
+            net_payable_pkr=net_payable,
             updated_state=updated_state,
         )
 

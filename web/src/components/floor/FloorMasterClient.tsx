@@ -37,17 +37,19 @@ import {
   type DemoScenarioTrigger,
 } from "@/lib/demoScenarios";
 import { FloorEventBubble } from "@/components/floor/FloorEventBubble";
+import { SelfieAttendanceCard } from "@/components/floor/SelfieAttendanceCard";
 import { ImageLightboxModal } from "@/components/shared/ImageLightboxModal";
 import {
   AnimatedSegmentedControl,
   type SegmentedOption,
 } from "@/components/motion/AnimatedSegmentedControl";
 
-type FloorTab = "chat" | "scenarios";
+type FloorTab = "chat" | "shift" | "scenarios";
 
 const FLOOR_TABS: readonly SegmentedOption<FloorTab>[] = [
-  { value: "chat", label: "Chat & Report" },
-  { value: "scenarios", label: "Quick Scenarios (3)" },
+  { value: "chat", label: "Chat" },
+  { value: "shift", label: "Selfie Shift" },
+  { value: "scenarios", label: "Demos (3)" },
 ];
 
 const STATIONS: { id: ProductionStage; label: string }[] = [
@@ -1075,6 +1077,17 @@ export function FloorMasterClient() {
               </div>
             </section>
           </div>
+        )}
+
+        {/* PANEL 3: SELFIE SHIFT ATTENDANCE (AWS REKOGNITION + GPS) */}
+        {activeTab === "shift" && (
+          <SelfieAttendanceCard
+            workers={state?.workers ?? []}
+            onStateUpdated={(snap) => applySnapshot(snap)}
+            onToast={(title, description, tone) =>
+              pushToast({ title, description, tone, durationMs: 4500 })
+            }
+          />
         )}
       </div>
 

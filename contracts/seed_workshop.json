@@ -15,7 +15,9 @@
       "deadlineIso": "2026-12-19T18:00:00+05:00",
       "latePenaltyPkr": 30000,
       "unitPricePkr": 2250,
-      "assignedWorkerIds": ["W-02"],
+      "assignedWorkerIds": [
+        "W-02"
+      ],
       "estimatedHoursRemaining": 6.5,
       "notes": "Final batch of 40 hoodies in stitching with Bilal before QC handoff."
     },
@@ -32,7 +34,9 @@
       "deadlineIso": "2026-12-19T04:00:00+05:00",
       "latePenaltyPkr": 45000,
       "unitPricePkr": 1450,
-      "assignedWorkerIds": ["W-01"],
+      "assignedWorkerIds": [
+        "W-01"
+      ],
       "estimatedHoursRemaining": 12.0,
       "notes": "Priority export air-cargo cutoff in 18 hours; strict AQL 1.5 stain inspection."
     },
@@ -49,7 +53,10 @@
       "deadlineIso": "2026-12-20T12:00:00+05:00",
       "latePenaltyPkr": 28000,
       "unitPricePkr": 2600,
-      "assignedWorkerIds": ["W-03", "W-06"],
+      "assignedWorkerIds": [
+        "W-03",
+        "W-06"
+      ],
       "estimatedHoursRemaining": 16.0,
       "notes": "Panel cutting underway on Line A; uses YKK 24-inch zippers (MAT-03)."
     },
@@ -66,7 +73,9 @@
       "deadlineIso": "2026-12-19T20:00:00+05:00",
       "latePenaltyPkr": 15000,
       "unitPricePkr": 1850,
-      "assignedWorkerIds": ["W-07"],
+      "assignedWorkerIds": [
+        "W-07"
+      ],
       "estimatedHoursRemaining": 4.0,
       "notes": "Final thread trimming and embroidery inspection with Usman."
     },
@@ -83,7 +92,10 @@
       "deadlineIso": "2026-12-21T16:00:00+05:00",
       "latePenaltyPkr": 8000,
       "unitPricePkr": 850,
-      "assignedWorkerIds": ["W-04", "W-05"],
+      "assignedWorkerIds": [
+        "W-04",
+        "W-05"
+      ],
       "estimatedHoursRemaining": 14.0,
       "notes": "Local wholesale batch with comfortable 78-hour deadline slack; flexible for karigar reassignment."
     },
@@ -100,7 +112,9 @@
       "deadlineIso": "2026-12-18T22:00:00+05:00",
       "latePenaltyPkr": 20000,
       "unitPricePkr": 1600,
-      "assignedWorkerIds": ["W-08"],
+      "assignedWorkerIds": [
+        "W-08"
+      ],
       "estimatedHoursRemaining": 2.0,
       "notes": "Poly-bagged and carton labeling in progress for evening freight pickup."
     }
@@ -117,7 +131,18 @@
       "accruedWagePkr": 5880,
       "pendingReworkHoldPkr": 0,
       "isAvailable": true,
-      "phoneSynthetic": "+92-300-0000101"
+      "phoneSynthetic": "+92-300-0000101",
+      "faceEnrolled": false,
+      "faceId": null,
+      "attendanceStatus": "CLOCKED_OUT",
+      "lastClockInIso": null,
+      "lastClockOutIso": null,
+      "hoursWorkedToday": 0.0,
+      "overtimeHoursToday": 0.0,
+      "shiftWagePkr": 0,
+      "cashAdvancesPkr": 0,
+      "lastGpsVerified": null,
+      "lastGpsDistanceM": null
     },
     {
       "workerId": "W-02",
@@ -130,7 +155,18 @@
       "accruedWagePkr": 5280,
       "pendingReworkHoldPkr": 0,
       "isAvailable": true,
-      "phoneSynthetic": "+92-300-0000102"
+      "phoneSynthetic": "+92-300-0000102",
+      "faceEnrolled": false,
+      "faceId": null,
+      "attendanceStatus": "CLOCKED_OUT",
+      "lastClockInIso": null,
+      "lastClockOutIso": null,
+      "hoursWorkedToday": 0.0,
+      "overtimeHoursToday": 0.0,
+      "shiftWagePkr": 0,
+      "cashAdvancesPkr": 0,
+      "lastGpsVerified": null,
+      "lastGpsDistanceM": null
     },
     {
       "workerId": "W-03",
@@ -143,7 +179,18 @@
       "accruedWagePkr": 4800,
       "pendingReworkHoldPkr": 0,
       "isAvailable": true,
-      "phoneSynthetic": "+92-300-0000103"
+      "phoneSynthetic": "+92-300-0000103",
+      "faceEnrolled": false,
+      "faceId": null,
+      "attendanceStatus": "CLOCKED_OUT",
+      "lastClockInIso": null,
+      "lastClockOutIso": null,
+      "hoursWorkedToday": 0.0,
+      "overtimeHoursToday": 0.0,
+      "shiftWagePkr": 0,
+      "cashAdvancesPkr": 0,
+      "lastGpsVerified": null,
+      "lastGpsDistanceM": null
     },
     {
       "workerId": "W-04",
@@ -156,7 +203,18 @@
       "accruedWagePkr": 4070,
       "pendingReworkHoldPkr": 0,
       "isAvailable": true,
-      "phoneSynthetic": "+92-300-0000104"
+      "phoneSynthetic": "+92-300-0000104",
+      "faceEnrolled": false,
+      "faceId": null,
+      "attendanceStatus": "CLOCKED_OUT",
+      "lastClockInIso": null,
+      "lastClockOutIso": null,
+      "hoursWorkedToday": 0.0,
+      "overtimeHoursToday": 0.0,
+      "shiftWagePkr": 0,
+      "cashAdvancesPkr": 0,
+      "lastGpsVerified": null,
+      "lastGpsDistanceM": null
     },
     {
       "workerId": "W-05",
@@ -169,7 +227,18 @@
       "accruedWagePkr": 3500,
       "pendingReworkHoldPkr": 0,
       "isAvailable": true,
-      "phoneSynthetic": "+92-300-0000105"
+      "phoneSynthetic": "+92-300-0000105",
+      "faceEnrolled": false,
+      "faceId": null,
+      "attendanceStatus": "CLOCKED_OUT",
+      "lastClockInIso": null,
+      "lastClockOutIso": null,
+      "hoursWorkedToday": 0.0,
+      "overtimeHoursToday": 0.0,
+      "shiftWagePkr": 0,
+      "cashAdvancesPkr": 0,
+      "lastGpsVerified": null,
+      "lastGpsDistanceM": null
     },
     {
       "workerId": "W-06",
@@ -182,7 +251,18 @@
       "accruedWagePkr": 3750,
       "pendingReworkHoldPkr": 0,
       "isAvailable": true,
-      "phoneSynthetic": "+92-300-0000106"
+      "phoneSynthetic": "+92-300-0000106",
+      "faceEnrolled": false,
+      "faceId": null,
+      "attendanceStatus": "CLOCKED_OUT",
+      "lastClockInIso": null,
+      "lastClockOutIso": null,
+      "hoursWorkedToday": 0.0,
+      "overtimeHoursToday": 0.0,
+      "shiftWagePkr": 0,
+      "cashAdvancesPkr": 0,
+      "lastGpsVerified": null,
+      "lastGpsDistanceM": null
     },
     {
       "workerId": "W-07",
@@ -195,7 +275,18 @@
       "accruedWagePkr": 5220,
       "pendingReworkHoldPkr": 0,
       "isAvailable": true,
-      "phoneSynthetic": "+92-300-0000107"
+      "phoneSynthetic": "+92-300-0000107",
+      "faceEnrolled": false,
+      "faceId": null,
+      "attendanceStatus": "CLOCKED_OUT",
+      "lastClockInIso": null,
+      "lastClockOutIso": null,
+      "hoursWorkedToday": 0.0,
+      "overtimeHoursToday": 0.0,
+      "shiftWagePkr": 0,
+      "cashAdvancesPkr": 0,
+      "lastGpsVerified": null,
+      "lastGpsDistanceM": null
     },
     {
       "workerId": "W-08",
@@ -208,7 +299,18 @@
       "accruedWagePkr": 5600,
       "pendingReworkHoldPkr": 0,
       "isAvailable": true,
-      "phoneSynthetic": "+92-300-0000108"
+      "phoneSynthetic": "+92-300-0000108",
+      "faceEnrolled": false,
+      "faceId": null,
+      "attendanceStatus": "CLOCKED_OUT",
+      "lastClockInIso": null,
+      "lastClockOutIso": null,
+      "hoursWorkedToday": 0.0,
+      "overtimeHoursToday": 0.0,
+      "shiftWagePkr": 0,
+      "cashAdvancesPkr": 0,
+      "lastGpsVerified": null,
+      "lastGpsDistanceM": null
     }
   ],
   "stock": [
@@ -220,7 +322,12 @@
       "reorderThreshold": 20.0,
       "unitCostPkr": 650,
       "supplierName": "Faisalabad Looms Co. (Synthetic)",
-      "supplierPhoneSynthetic": "+92-300-0000201"
+      "supplierPhoneSynthetic": "+92-300-0000201",
+      "previousUnitCostPkr": null,
+      "lastPriceChangePct": 0.0,
+      "priceCreepAlert": false,
+      "lastBillVendor": null,
+      "lastBillAt": null
     },
     {
       "sku": "MAT-02",
@@ -230,7 +337,12 @@
       "reorderThreshold": 35.0,
       "unitCostPkr": 780,
       "supplierName": "Chenab Knit Textiles (Synthetic)",
-      "supplierPhoneSynthetic": "+92-300-0000202"
+      "supplierPhoneSynthetic": "+92-300-0000202",
+      "previousUnitCostPkr": null,
+      "lastPriceChangePct": 0.0,
+      "priceCreepAlert": false,
+      "lastBillVendor": null,
+      "lastBillAt": null
     },
     {
       "sku": "MAT-03",
@@ -240,7 +352,12 @@
       "reorderThreshold": 80.0,
       "unitCostPkr": 95,
       "supplierName": "Sialkot Trims & Accessories (Synthetic)",
-      "supplierPhoneSynthetic": "+92-300-0000203"
+      "supplierPhoneSynthetic": "+92-300-0000203",
+      "previousUnitCostPkr": null,
+      "lastPriceChangePct": 0.0,
+      "priceCreepAlert": false,
+      "lastBillVendor": null,
+      "lastBillAt": null
     },
     {
       "sku": "MAT-04",
@@ -250,7 +367,12 @@
       "reorderThreshold": 100.0,
       "unitCostPkr": 65,
       "supplierName": "Lahore Ribbing House (Synthetic)",
-      "supplierPhoneSynthetic": "+92-300-0000204"
+      "supplierPhoneSynthetic": "+92-300-0000204",
+      "previousUnitCostPkr": null,
+      "lastPriceChangePct": 0.0,
+      "priceCreepAlert": false,
+      "lastBillVendor": null,
+      "lastBillAt": null
     },
     {
       "sku": "MAT-05",
@@ -260,7 +382,12 @@
       "reorderThreshold": 20.0,
       "unitCostPkr": 320,
       "supplierName": "Multan Spool Supply (Synthetic)",
-      "supplierPhoneSynthetic": "+92-300-0000205"
+      "supplierPhoneSynthetic": "+92-300-0000205",
+      "previousUnitCostPkr": null,
+      "lastPriceChangePct": 0.0,
+      "priceCreepAlert": false,
+      "lastBillVendor": null,
+      "lastBillAt": null
     }
   ],
   "pendingApprovals": [],
@@ -362,6 +489,9 @@
       "createdAt": "2026-12-18T09:45:00+05:00"
     }
   ],
+  "priceCreepAlerts": [],
+  "attendanceLogs": [],
+  "cashAdvances": [],
   "pkrSavedToday": 12500,
   "pkrAtRisk": 0,
   "lastUpdated": "2026-12-18T10:00:00+05:00"

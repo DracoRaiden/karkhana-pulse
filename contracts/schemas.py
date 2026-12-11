@@ -129,6 +129,18 @@ class Worker(CamelModel):
     pending_rework_hold_pkr: int = Field(default=0, ge=0)
     is_available: bool = True
     phone_synthetic: str = Field(pattern=SYNTHETIC_PHONE_PATTERN)
+    # Phase 6: Selfie Attendance (AWS Rekognition + GPS) & Cash Advances
+    face_enrolled: bool = False
+    face_id: str | None = None
+    attendance_status: Literal["CLOCKED_OUT", "CLOCKED_IN"] = "CLOCKED_OUT"
+    last_clock_in_iso: str | None = None
+    last_clock_out_iso: str | None = None
+    hours_worked_today: float = Field(default=0.0, ge=0.0)
+    overtime_hours_today: float = Field(default=0.0, ge=0.0)
+    shift_wage_pkr: int = Field(default=0, ge=0)
+    cash_advances_pkr: int = Field(default=0, ge=0)
+    last_gps_verified: bool | None = None
+    last_gps_distance_m: float | None = None
 
 
 class MaterialStock(CamelModel):
@@ -140,6 +152,64 @@ class MaterialStock(CamelModel):
     unit_cost_pkr: int = Field(ge=0)
     supplier_name: str
     supplier_phone_synthetic: str = Field(pattern=SYNTHETIC_PHONE_PATTERN)
+    # Phase 6: Supplier Bill Price-Creep Tracking
+    previous_unit_cost_pkr: int | None = None
+    last_price_change_pct: float = 0.0
+    price_creep_alert: bool = False
+    last_bill_vendor: str | None = None
+    last_bill_at: str | None = None
+
+
+class PriceCreepAlert(CamelModel):
+    alert_id: str
+    sku: str
+    item_name: str
+    vendor_name: str
+    unit: str
+    previous_unit_price_pkr: int = Field(ge=0)
+    new_unit_price_pkr: int = Field(ge=0)
+    price_change_pct: float
+    qty_received: float = Field(default=0.0, ge=0.0)
+    message: str
+    created_at: str
+
+
+class SupplierBillLineItem(CamelModel):
+    name: str
+    matched_sku: str | None = None
+    qty: float = Field(gt=0.0)
+    unit: str = "units"
+    unit_price_pkr: int = Field(ge=0)
+    previous_unit_price_pkr: int | None = None
+    price_change_pct: float = 0.0
+    price_creep_triggered: bool = False
+
+
+class AttendanceLog(CamelModel):
+    log_id: str
+    worker_id: str
+    worker_name: str
+    action: Literal["CLOCK_IN", "CLOCK_OUT"]
+    timestamp: str
+    face_confidence: float = Field(default=0.0, ge=0.0, le=100.0)
+    rekognition_verified: bool = False
+    gps_verified: bool = False
+    gps_distance_m: float | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    shift_hours: float = Field(default=0.0, ge=0.0)
+    overtime_hours: float = Field(default=0.0, ge=0.0)
+    wage_earned_pkr: int = Field(default=0, ge=0)
+    notes: str = ""
+
+
+class CashAdvanceRecord(CamelModel):
+    advance_id: str
+    worker_id: str
+    worker_name: str
+    amount_pkr: int = Field(gt=0)
+    note: str = ""
+    created_at: str
 
 
 class DefectAssessment(CamelModel):
@@ -249,9 +319,65 @@ class WorkshopStateSnapshot(CamelModel):
     pending_approvals: list[ApprovalCard] = Field(default_factory=list)
     resolved_approvals: list[ApprovalCard] = Field(default_factory=list)
     floor_events: list[FloorEventParsed] = Field(default_factory=list)
+    price_creep_alerts: list[PriceCreepAlert] = Field(default_factory=list)
+    attendance_logs: list[AttendanceLog] = Field(default_factory=list)
+    cash_advances: list[CashAdvanceRecord] = Field(default_factory=list)
     pkr_saved_today: int = Field(default=0, ge=0)
     pkr_at_risk: int = Field(default=0, ge=0)
     last_updated: str
+
+
+class SupplierBillRequest(CamelModel):
+    image_s3_key: str | None = None
+    bill_text: str | None = None
+
+
+class SupplierBillResponse(CamelModel):
+    vendor_name: str
+    items_processed: list[SupplierBillLineItem] = Field(default_factory=list)
+    price_creep_alerts: list[PriceCreepAlert] = Field(default_factory=list)
+    updated_state: WorkshopStateSnapshot
+
+
+class AttendanceEnrollRequest(CamelModel):
+    worker_id: str
+    image_s3_key: str
+
+
+class AttendanceEnrollResponse(CamelModel):
+    worker: Worker
+    face_id: str
+    rekognition_collection: str
+    updated_state: WorkshopStateSnapshot
+
+
+class AttendanceClockRequest(CamelModel):
+    image_s3_key: str
+    action: Literal["AUTO", "CLOCK_IN", "CLOCK_OUT"] = "AUTO"
+    latitude: float | None = None
+    longitude: float | None = None
+    worker_id_hint: str | None = None
+    simulated_shift_hours: float | None = Field(default=None, ge=0.0, le=24.0)
+
+
+class AttendanceClockResponse(CamelModel):
+    log: AttendanceLog
+    worker: Worker
+    updated_state: WorkshopStateSnapshot
+
+
+class CashAdvanceRequest(CamelModel):
+    text: str | None = None
+    worker_id: str | None = None
+    amount_pkr: int | None = Field(default=None, gt=0)
+    note: str | None = None
+
+
+class CashAdvanceResponse(CamelModel):
+    advance: CashAdvanceRecord
+    worker: Worker
+    net_payable_pkr: int = Field(ge=0)
+    updated_state: WorkshopStateSnapshot
 
 
 class BootstrapRequest(CamelModel):

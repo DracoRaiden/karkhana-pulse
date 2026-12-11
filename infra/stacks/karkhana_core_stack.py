@@ -626,6 +626,7 @@ class KarkhanaCoreStack(Stack):
                 "DDB_APPROVALS_TABLE": self.approvals_table.table_name,
                 "DDB_WS_CONNECTIONS_TABLE": self.ws_connections_table.table_name,
                 "STEP_FUNCTIONS_HITL_ARN": self.hitl_state_machine.state_machine_arn,
+                "REKOGNITION_COLLECTION_ID": f"karkhana-workers-{stage_env}",
             },
         )
 
@@ -669,6 +670,20 @@ class KarkhanaCoreStack(Stack):
                 ],
             )
         )
+        self.backend_api_fn.add_to_role_policy(
+            iam.PolicyStatement(
+                sid="BackendRekognitionAttendance",
+                actions=[
+                    "rekognition:CreateCollection",
+                    "rekognition:DescribeCollection",
+                    "rekognition:IndexFaces",
+                    "rekognition:SearchFacesByImage",
+                    "rekognition:DeleteFaces",
+                    "rekognition:DetectFaces",
+                ],
+                resources=["*"],
+            )
+        )
 
         backend_integration = apigwv2_integrations.HttpLambdaIntegration(
             "BackendApiIntegration", self.backend_api_fn
@@ -680,6 +695,10 @@ class KarkhanaCoreStack(Stack):
             ("/api/floor-event", [apigwv2.HttpMethod.POST]),
             ("/api/approvals/{approval_id}/decision", [apigwv2.HttpMethod.POST]),
             ("/api/reset-demo", [apigwv2.HttpMethod.POST]),
+            ("/api/supplier-bill", [apigwv2.HttpMethod.POST]),
+            ("/api/attendance/enroll", [apigwv2.HttpMethod.POST]),
+            ("/api/attendance/clock", [apigwv2.HttpMethod.POST]),
+            ("/api/payroll/advance", [apigwv2.HttpMethod.POST]),
         ]
         for route_path, route_methods in backend_routes:
             self.http_api.add_routes(

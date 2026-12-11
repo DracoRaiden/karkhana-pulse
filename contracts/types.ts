@@ -78,6 +78,17 @@ export interface Worker {
   pendingReworkHoldPkr: number;
   isAvailable: boolean;
   phoneSynthetic: string;
+  faceEnrolled?: boolean;
+  faceId?: string | null;
+  attendanceStatus?: "CLOCKED_OUT" | "CLOCKED_IN";
+  lastClockInIso?: string | null;
+  lastClockOutIso?: string | null;
+  hoursWorkedToday?: number;
+  overtimeHoursToday?: number;
+  shiftWagePkr?: number;
+  cashAdvancesPkr?: number;
+  lastGpsVerified?: boolean | null;
+  lastGpsDistanceM?: number | null;
 }
 
 export interface MaterialStock {
@@ -89,6 +100,63 @@ export interface MaterialStock {
   unitCostPkr: number;
   supplierName: string;
   supplierPhoneSynthetic: string;
+  previousUnitCostPkr?: number | null;
+  lastPriceChangePct?: number;
+  priceCreepAlert?: boolean;
+  lastBillVendor?: string | null;
+  lastBillAt?: string | null;
+}
+
+export interface PriceCreepAlert {
+  alertId: string;
+  sku: string;
+  itemName: string;
+  vendorName: string;
+  unit: string;
+  previousUnitPricePkr: number;
+  newUnitPricePkr: number;
+  priceChangePct: number;
+  qtyReceived: number;
+  message: string;
+  createdAt: string;
+}
+
+export interface SupplierBillLineItem {
+  name: string;
+  matchedSku: string | null;
+  qty: number;
+  unit: string;
+  unitPricePkr: number;
+  previousUnitPricePkr: number | null;
+  priceChangePct: number;
+  priceCreepTriggered: boolean;
+}
+
+export interface AttendanceLog {
+  logId: string;
+  workerId: string;
+  workerName: string;
+  action: "CLOCK_IN" | "CLOCK_OUT";
+  timestamp: string;
+  faceConfidence: number;
+  rekognitionVerified: boolean;
+  gpsVerified: boolean;
+  gpsDistanceM: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  shiftHours: number;
+  overtimeHours: number;
+  wageEarnedPkr: number;
+  notes: string;
+}
+
+export interface CashAdvanceRecord {
+  advanceId: string;
+  workerId: string;
+  workerName: string;
+  amountPkr: number;
+  note: string;
+  createdAt: string;
 }
 
 export interface DefectAssessment {
@@ -188,9 +256,65 @@ export interface WorkshopStateSnapshot {
   pendingApprovals: ApprovalCard[];
   resolvedApprovals: ApprovalCard[];
   floorEvents: FloorEventParsed[];
+  priceCreepAlerts?: PriceCreepAlert[];
+  attendanceLogs?: AttendanceLog[];
+  cashAdvances?: CashAdvanceRecord[];
   pkrSavedToday: number;
   pkrAtRisk: number;
   lastUpdated: string;
+}
+
+export interface SupplierBillRequest {
+  imageS3Key?: string | null;
+  billText?: string | null;
+}
+
+export interface SupplierBillResponse {
+  vendorName: string;
+  itemsProcessed: SupplierBillLineItem[];
+  priceCreepAlerts: PriceCreepAlert[];
+  updatedState: WorkshopStateSnapshot;
+}
+
+export interface AttendanceEnrollRequest {
+  workerId: string;
+  imageS3Key: string;
+}
+
+export interface AttendanceEnrollResponse {
+  worker: Worker;
+  faceId: string;
+  rekognitionCollection: string;
+  updatedState: WorkshopStateSnapshot;
+}
+
+export interface AttendanceClockRequest {
+  imageS3Key: string;
+  action?: "AUTO" | "CLOCK_IN" | "CLOCK_OUT";
+  latitude?: number | null;
+  longitude?: number | null;
+  workerIdHint?: string | null;
+  simulatedShiftHours?: number | null;
+}
+
+export interface AttendanceClockResponse {
+  log: AttendanceLog;
+  worker: Worker;
+  updatedState: WorkshopStateSnapshot;
+}
+
+export interface CashAdvanceRequest {
+  text?: string | null;
+  workerId?: string | null;
+  amountPkr?: number | null;
+  note?: string | null;
+}
+
+export interface CashAdvanceResponse {
+  advance: CashAdvanceRecord;
+  worker: Worker;
+  netPayablePkr: number;
+  updatedState: WorkshopStateSnapshot;
 }
 
 export interface BootstrapRequest {
