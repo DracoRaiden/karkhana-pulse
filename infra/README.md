@@ -41,6 +41,9 @@ python infra\scripts\phase2_verify.py
 
 # Phase 3 Live HITL, WebSocket Dedup, Token Purge & S3 Tamper-Proof Audit Verification
 python infra\scripts\phase3_verify.py
+
+# Phase 4 Public Deployed Backend API Verification (all 7 locked endpoints live on AWS)
+python infra\scripts\phase4_verify.py
 ```
 
 ## Phase 2 Multimodal AWS AI Endpoints & Python SDK (`infra/aws_ai/`)
