@@ -13,8 +13,10 @@ Uses Amazon Rekognition (`ap-southeast-2`, Collection `karkhana-workers-dev`):
 
 from __future__ import annotations
 
+import json
 import math
 import os
+import re
 from datetime import datetime
 from typing import Any
 from uuid import uuid4
@@ -26,7 +28,10 @@ from agents.app.config import Settings, settings as default_settings
 from agents.app.services.state_repo import PKT, now_pkt_iso
 from contracts.schemas import (
     AttendanceClockRequest,
+    AttendanceEnrollRequest,
     AttendanceLog,
+    ProductionStage,
+    SYNTHETIC_PHONE_PATTERN,
     Worker,
     WorkshopStateSnapshot,
 )
@@ -104,7 +109,135 @@ def enroll_worker_face(
     face_id = str(records[0]["Face"]["FaceId"])
     worker.face_enrolled = True
     worker.face_id = face_id
+    if face_id not in worker.face_ids:
+        worker.face_ids.append(face_id)
+    worker.enrolled_at_iso = worker.enrolled_at_iso or now_pkt_iso()
     return face_id, collection_id
+
+
+def _next_worker_id(snapshot: WorkshopStateSnapshot) -> str:
+    max_num = 0
+    for w in snapshot.workers:
+        m = re.match(r"^W-(\d+)$", w.worker_id.strip().upper())
+        if m:
+            max_num = max(max_num, int(m.group(1)))
+    return f"W-{max_num + 1:02d}"
+
+
+def _next_synthetic_phone(snapshot: WorkshopStateSnapshot, requested: str | None) -> str:
+    if requested and re.match(SYNTHETIC_PHONE_PATTERN, requested.strip()):
+        return requested.strip()
+    base = 100 + len(snapshot.workers) + 1
+    existing = {w.phone_synthetic for w in snapshot.workers}
+    while f"+92-300-0000{base:03d}" in existing and base < 999:
+        base += 1
+    return f"+92-300-0000{base:03d}"
+
+
+def enroll_employee_with_photos(
+    req: AttendanceEnrollRequest,
+    photo_pairs: list[tuple[str, bytes]],
+    snapshot: WorkshopStateSnapshot,
+    app_settings: Settings | None = None,
+    rekognition_client: Any | None = None,
+    s3_client: Any | None = None,
+) -> tuple[Worker, list[str], str, str | None]:
+    """Create or update an employee, index all reference photos in Rekognition, and persist metadata."""
+    if not photo_pairs:
+        raise ValueError("At least one camera photo is required for employee enrollment.")
+
+    cfg = app_settings or default_settings
+    ts = now_pkt_iso()
+
+    # Resolve existing worker or create a brand-new employee record
+    worker: Worker | None = None
+    if req.worker_id:
+        worker = next(
+            (w for w in snapshot.workers if w.worker_id.upper() == req.worker_id.strip().upper()),
+            None,
+        )
+        if worker is None:
+            raise ValueError(f"Worker '{req.worker_id}' not found.")
+    else:
+        clean_name = (req.name or "").strip()
+        if not clean_name:
+            raise ValueError("Employee full name is required to register a new employee.")
+        new_id = _next_worker_id(snapshot)
+        worker = Worker(
+            worker_id=new_id,
+            name=clean_name,
+            role=(req.role or "Karigar").strip() or "Karigar",
+            station=req.station or ProductionStage.STITCHING,
+            piece_rate_pkr=req.piece_rate_pkr,
+            overtime_hourly_pkr=req.overtime_hourly_pkr,
+            phone_synthetic=_next_synthetic_phone(snapshot, req.phone_synthetic),
+            is_available=True,
+        )
+        snapshot.workers.append(worker)
+
+    indexed_face_ids: list[str] = []
+    permanent_photo_keys: list[str] = []
+    collection_id = os.environ.get("REKOGNITION_COLLECTION_ID", DEFAULT_REKOGNITION_COLLECTION)
+
+    # Index every captured photo into AWS Rekognition (strict face validation per photo)
+    for idx, (src_key, img_bytes) in enumerate(photo_pairs, start=1):
+        try:
+            fid, collection_id = enroll_worker_face(
+                worker,
+                img_bytes,
+                app_settings=cfg,
+                rekognition_client=rekognition_client,
+            )
+        except ValueError as exc:
+            raise ValueError(f"Photo {idx}/{len(photo_pairs)}: {exc}") from exc
+        indexed_face_ids.append(fid)
+        permanent_photo_keys.append(src_key)
+
+    # Persist permanent employee photos & metadata JSON in S3 when running in AWS mode
+    metadata_s3_key: str | None = None
+    if cfg.STORAGE_MODE == "aws" and cfg.S3_MEDIA_BUCKET:
+        s3 = s3_client or boto3.client("s3", region_name=cfg.AWS_REGION)
+        archived_keys: list[str] = []
+        for idx, (_, img_bytes) in enumerate(photo_pairs, start=1):
+            perm_key = f"employees/{worker.worker_id}/photo_{idx}.jpg"
+            s3.put_object(
+                Bucket=cfg.S3_MEDIA_BUCKET,
+                Key=perm_key,
+                Body=img_bytes,
+                ContentType="image/jpeg",
+            )
+            archived_keys.append(perm_key)
+        permanent_photo_keys = archived_keys
+
+        metadata_s3_key = f"employees/{worker.worker_id}/metadata.json"
+        metadata_doc = {
+            "workerId": worker.worker_id,
+            "name": worker.name,
+            "role": worker.role,
+            "station": worker.station.value,
+            "pieceRatePkr": worker.piece_rate_pkr,
+            "overtimeHourlyPkr": worker.overtime_hourly_pkr,
+            "phoneSynthetic": worker.phone_synthetic,
+            "rekognitionCollection": collection_id,
+            "faceIds": indexed_face_ids,
+            "photoS3Keys": permanent_photo_keys,
+            "enrolledAtIso": ts,
+            "isSyntheticData": True,
+        }
+        s3.put_object(
+            Bucket=cfg.S3_MEDIA_BUCKET,
+            Key=metadata_s3_key,
+            Body=json.dumps(metadata_doc, indent=2).encode("utf-8"),
+            ContentType="application/json",
+        )
+
+    worker.face_enrolled = True
+    worker.face_id = indexed_face_ids[0]
+    worker.face_ids = indexed_face_ids
+    worker.enrolled_photo_s3_keys = permanent_photo_keys
+    worker.enrolled_at_iso = ts
+    snapshot.last_updated = ts
+    return worker, indexed_face_ids, collection_id, metadata_s3_key
 
 
 def _resolve_site_anchor(snapshot: WorkshopStateSnapshot, lat: float | None, lon: float | None) -> tuple[float, float] | None:
@@ -189,8 +322,8 @@ def clock_worker_with_selfie(
 
         if not matched_worker_id:
             raise ValueError(
-                "Face detected by AWS Rekognition, but no enrolled karigar matched. "
-                "Select your name once to enroll your face."
+                "Face detected by AWS Rekognition, but no enrolled employee matched. "
+                "Please register the employee first with 3 camera photos."
             )
     else:
         # Local offline fallback for unit tests

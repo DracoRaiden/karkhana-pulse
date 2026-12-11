@@ -8,6 +8,7 @@ import {
   Clock,
   Loader2,
   MapPin,
+  MessageCircle,
   Receipt,
   ScanFace,
   Send,
@@ -29,6 +30,10 @@ import {
   uploadFileToPresignedUrl,
 } from "@/lib/api";
 import { formatPkr, formatTimePkt } from "@/lib/format";
+import {
+  buildSupplierPriceAlertMessage,
+  buildWhatsAppUrl,
+} from "@/lib/whatsapp";
 
 const SAMPLE_PRICE_CREEP_BILL = `Vendor: Faisalabad Looms Co. (Synthetic)
 MAT-01 Cotton Pique Fabric — Navy: 30 meters @ Rs 730
@@ -67,6 +72,24 @@ export function PriceCreepAlertsBanner({
             )}
           </div>
         </div>
+        <a
+          href={buildWhatsAppUrl(
+            buildSupplierPriceAlertMessage({
+              vendorName: top.vendorName,
+              itemName: top.itemName,
+              previousPricePkr: top.previousUnitPricePkr,
+              newPricePkr: top.newUnitPricePkr,
+              changePct: top.priceChangePct,
+              unit: top.unit,
+            }),
+          )}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] px-3.5 py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#1EB956]"
+        >
+          <MessageCircle className="h-3.5 w-3.5" />
+          WhatsApp Vendor Pushback
+        </a>
       </div>
     </div>
   );

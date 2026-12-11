@@ -14,6 +14,10 @@ import type {
   BootstrapResponse,
   CashAdvanceRequest,
   CashAdvanceResponse,
+  DailyChatCommitRequest,
+  DailyChatCommitResponse,
+  DailyChatParseRequest,
+  DailyChatParseResponse,
   FloorEventRequest,
   FloorEventResponse,
   SupplierBillRequest,
@@ -216,6 +220,24 @@ export function submitCashAdvance(
   req: CashAdvanceRequest,
 ): Promise<CashAdvanceResponse> {
   return requestJson<CashAdvanceResponse>("/api/payroll/advance", {
+    method: "POST",
+    body: JSON.stringify(req),
+  });
+}
+
+export function parseDailyChat(
+  req: DailyChatParseRequest,
+): Promise<DailyChatParseResponse> {
+  return requestJson<DailyChatParseResponse>("/api/daily-chat/parse", {
+    method: "POST",
+    body: JSON.stringify(req),
+  });
+}
+
+export function commitDailyChat(
+  req: DailyChatCommitRequest,
+): Promise<DailyChatCommitResponse> {
+  return requestJson<DailyChatCommitResponse>("/api/daily-chat/commit", {
     method: "POST",
     body: JSON.stringify(req),
   });

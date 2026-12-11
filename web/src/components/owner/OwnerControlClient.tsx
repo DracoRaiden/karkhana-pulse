@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   Kanban,
   Loader2,
+  MessageCircle,
   Play,
   QrCode,
   RefreshCw,
@@ -44,13 +45,15 @@ import {
   SupplierBillScannerCard,
 } from "@/components/owner/OwnerOperationsPanels";
 import { BootstrapPanel } from "@/components/owner/BootstrapPanel";
+import { DailyChatCopilot } from "@/components/owner/DailyChatCopilot";
 import { FloorQrModal } from "@/components/shared/FloorQrModal";
 
-type OwnerPanel = "orders" | "approvals" | "wages-stock" | "setup";
+type OwnerPanel = "orders" | "approvals" | "daily-chat" | "wages-stock" | "setup";
 
 const PANEL_TITLES: Record<OwnerPanel, string> = {
   orders: "Orders",
   approvals: "Approvals",
+  "daily-chat": "Daily Chat",
   "wages-stock": "Wages & Inventory",
   setup: "Setup",
 };
@@ -292,6 +295,12 @@ export function OwnerControlClient() {
       label: "Approvals",
       mobileLabel: "Approvals",
       icon: ClipboardCheck,
+    },
+    {
+      id: "daily-chat",
+      label: "Daily Chat",
+      mobileLabel: "Chat",
+      icon: MessageCircle,
     },
     {
       id: "wages-stock",
@@ -641,6 +650,17 @@ export function OwnerControlClient() {
             </div>
           )}
 
+          {/* PANEL 2B: DAILY CHAT CO-PILOT & WHATSAPP ACTIONS */}
+          {!loading && activePanel === "daily-chat" && state && (
+            <DailyChatCopilot
+              state={state}
+              onStateUpdated={applySnapshot}
+              onToast={(title, description, tone) =>
+                pushToast({ title, description, tone })
+              }
+            />
+          )}
+
           {/* PANEL 4: SETUP */}
           {activePanel === "setup" && (
             <div className="max-w-3xl space-y-6">
@@ -717,7 +737,7 @@ export function OwnerControlClient() {
           aria-label="Management panels"
           className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E2DFD7] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xs lg:hidden"
         >
-          <div className="grid h-16 grid-cols-4">
+          <div className="grid h-16 grid-cols-5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activePanel === item.id;
