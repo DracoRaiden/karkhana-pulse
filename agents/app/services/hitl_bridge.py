@@ -8,6 +8,7 @@ Security Invariant:
 
 from __future__ import annotations
 
+import threading
 from abc import ABC, abstractmethod
 from uuid import uuid4
 
@@ -62,6 +63,7 @@ class LocalHitlBridge(HitlBridge):
 
     def __init__(self, state_repo: WorkshopStateRepo) -> None:
         self._repo = state_repo
+        self._decision_lock = threading.RLock()
 
     def start_approval_workflow(
         self, record: InternalApprovalRecord
@@ -92,70 +94,81 @@ class LocalHitlBridge(HitlBridge):
         approval_id: str,
         req: ApprovalDecisionRequest,
     ) -> tuple[ApprovalCard, WorkshopStateSnapshot, ActionExecutionResult]:
-        record = self._repo.get_internal_approval(approval_id)
-        if record is None:
-            raise ApprovalNotFoundError(f"Approval '{approval_id}' not found.")
+        with self._decision_lock:
+            record = self._repo.get_internal_approval(approval_id)
+            if record is None:
+                raise ApprovalNotFoundError(f"Approval '{approval_id}' not found.")
 
-        if record.status != ApprovalStatus.PENDING.value:
-            raise ApprovalAlreadyResolvedError(
-                f"Approval '{approval_id}' is already resolved with status '{record.status}'."
+            if record.status != ApprovalStatus.PENDING.value:
+                raise ApprovalAlreadyResolvedError(
+                    f"Approval '{approval_id}' is already resolved with status '{record.status}'."
+                )
+
+            if not record.task_token:
+                raise ApprovalTokenMissingError(
+                    f"Approval '{approval_id}' is missing its server-side Step Functions task token."
+                )
+
+            ts = now_pkt_iso()
+            snapshot = self._repo.get_snapshot()
+            decision_val = (
+                req.decision.value
+                if isinstance(req.decision, ApprovalDecision)
+                else str(req.decision)
             )
 
-        if not record.task_token:
-            raise ApprovalTokenMissingError(
-                f"Approval '{approval_id}' is missing its server-side Step Functions task token."
+            # Apply edits to the approval draft before execution when EDIT_APPROVE is chosen
+            edited_msg_clean: str | None = None
+            if decision_val == ApprovalDecision.EDIT_APPROVE.value:
+                if req.edited_message and req.edited_message.strip():
+                    edited_msg_clean = req.edited_message.strip()
+                    record.draft_message_roman_urdu = edited_msg_clean
+                if req.edited_payload:
+                    record.proposed_payload = {
+                        **record.proposed_payload,
+                        **req.edited_payload,
+                    }
+
+            execution_result = execute_approved_action(snapshot, record, req)
+
+            if decision_val == ApprovalDecision.APPROVE.value:
+                record.status = ApprovalStatus.APPROVED
+                sf_action = "SEND_TASK_SUCCESS"
+            elif decision_val == ApprovalDecision.EDIT_APPROVE.value:
+                record.status = ApprovalStatus.EDITED_APPROVED
+                sf_action = "SEND_TASK_SUCCESS"
+            else:
+                record.status = ApprovalStatus.REJECTED
+                sf_action = "SEND_TASK_FAILURE"
+
+            record.resolved_at = ts
+            edited_clause = (
+                f' Edited message: "{edited_msg_clean}".'
+                if edited_msg_clean
+                else ""
+            )
+            note_clause = (
+                f" Owner note: {req.owner_note.strip()}" if req.owner_note else ""
+            )
+            record.audit_trail.append(
+                AuditEntry(
+                    timestamp=ts,
+                    actor="Owner",
+                    action=sf_action,
+                    details=(
+                        f"Decision={decision_val}. {execution_result.details}"
+                        f"{edited_clause}{note_clause}"
+                    ).strip(),
+                )
             )
 
-        ts = now_pkt_iso()
-        snapshot = self._repo.get_snapshot()
-        decision_val = (
-            req.decision.value
-            if isinstance(req.decision, ApprovalDecision)
-            else str(req.decision)
-        )
+            # Persist mutated workshop entities and updated internal approval record
+            snapshot.last_updated = ts
+            self._repo.save_snapshot(snapshot)
+            saved_record = self._repo.save_internal_approval(record)
+            updated_snapshot = self._repo.recompute_summary_metrics()
 
-        # Apply edits to the approval draft before execution when EDIT_APPROVE is chosen
-        if decision_val == ApprovalDecision.EDIT_APPROVE.value:
-            if req.edited_message and req.edited_message.strip():
-                record.draft_message_roman_urdu = req.edited_message.strip()
-            if req.edited_payload:
-                record.proposed_payload = {
-                    **record.proposed_payload,
-                    **req.edited_payload,
-                }
-
-        execution_result = execute_approved_action(snapshot, record, req)
-
-        if decision_val == ApprovalDecision.APPROVE.value:
-            record.status = ApprovalStatus.APPROVED
-            sf_action = "SEND_TASK_SUCCESS"
-        elif decision_val == ApprovalDecision.EDIT_APPROVE.value:
-            record.status = ApprovalStatus.EDITED_APPROVED
-            sf_action = "SEND_TASK_SUCCESS"
-        else:
-            record.status = ApprovalStatus.REJECTED
-            sf_action = "SEND_TASK_FAILURE"
-
-        record.resolved_at = ts
-        note_clause = f" Owner note: {req.owner_note.strip()}" if req.owner_note else ""
-        record.audit_trail.append(
-            AuditEntry(
-                timestamp=ts,
-                actor="Owner",
-                action=sf_action,
-                details=(
-                    f"Decision={decision_val}. {execution_result.details}{note_clause}"
-                ).strip(),
-            )
-        )
-
-        # Persist mutated workshop entities and updated internal approval record
-        snapshot.last_updated = ts
-        self._repo.save_snapshot(snapshot)
-        saved_record = self._repo.save_internal_approval(record)
-        updated_snapshot = self._repo.recompute_summary_metrics()
-
-        return saved_record.to_public(), updated_snapshot, execution_result
+            return saved_record.to_public(), updated_snapshot, execution_result
 
     def resolve_approval(
         self,

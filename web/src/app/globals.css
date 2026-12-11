@@ -18,7 +18,10 @@ body {
   background-color: var(--kp-canvas);
   color: var(--kp-ink);
   font-family: var(--font-sans);
+  max-width: 100%;
   overflow-x: hidden;
+  overscroll-behavior-x: none;
+  -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

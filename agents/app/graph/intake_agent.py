@@ -19,6 +19,7 @@ from agents.app.config import Settings, settings as default_settings
 from agents.app.engines.wage_stock_engine import ORDER_DEFAULT_MATERIAL_MAP
 from agents.app.services.bedrock_client import BedrockClient, BedrockExtractionError
 from agents.app.services.fallback_parser import (
+    MAX_SANE_FLOOR_QTY,
     DeterministicLocalParser,
     FloorEventParser,
 )
@@ -217,11 +218,14 @@ class IntakeAgent:
                 if severity_val == DefectSeverity.NONE.value
                 else severity_val
             )
-            defect_qty = extraction.defect_qty if extraction.defect_qty > 0 else 1
+            defect_qty = min(
+                MAX_SANE_FLOOR_QTY,
+                extraction.defect_qty if extraction.defect_qty > 0 else 1,
+            )
             extra_sku = _normalize_sku(
                 extraction.extra_material_sku, order_code, effective_severity, state
             )
-            extra_qty = float(extraction.extra_material_qty or 0.0)
+            extra_qty = min(5000.0, max(0.0, float(extraction.extra_material_qty or 0.0)))
             if effective_severity == DefectSeverity.SCRAP.value and extra_qty <= 0.0:
                 _, per_piece = ORDER_DEFAULT_MATERIAL_MAP.get(
                     order_code or "", ("MAT-01", 0.75)
@@ -260,7 +264,7 @@ class IntakeAgent:
             order_code=order_code,
             stage_from=stage_from,
             stage_to=stage_to,
-            good_qty=extraction.good_qty,
+            good_qty=min(MAX_SANE_FLOOR_QTY, max(0, extraction.good_qty)),
             defect_assessment=defect_assessment,
             worker_name=worker_name,
             machine_down=extraction.machine_down,

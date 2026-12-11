@@ -8,9 +8,9 @@ import { ToastViewport } from "@/components/shared/ToastViewport";
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <WorkshopSyncProvider>
-      <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A]">
+      <div className="flex min-h-[100dvh] w-full flex-col overflow-x-hidden bg-[#F8FAFC] text-[#0F172A]">
         <TopNav />
-        <main className="flex-1">{children}</main>
+        <main className="min-w-0 flex-1">{children}</main>
         <ToastViewport />
       </div>
     </WorkshopSyncProvider>

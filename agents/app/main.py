@@ -287,7 +287,10 @@ def create_app(
         else:
             base_seed = repo.reset_to_seed()
 
-        bootstrapped = b_parser.parse(req, base_seed)
+        try:
+            bootstrapped = b_parser.parse(req, base_seed)
+        except InvalidMediaKeyError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         saved_state = repo.save_snapshot(bootstrapped)
 
         await ws_manager.broadcast(
@@ -317,17 +320,29 @@ def create_app(
     )
     async def ingest_floor_event(req: FloorEventRequest) -> FloorEventResponse:
         has_text = bool(req.text and req.text.strip())
-        if not has_text and not req.audio_s3_key and not req.image_s3_key:
+        has_audio = bool(req.audio_s3_key and req.audio_s3_key.strip())
+        has_image = bool(req.image_s3_key and req.image_s3_key.strip())
+        if not has_text and not has_audio and not has_image:
             raise HTTPException(
                 status_code=400,
-                detail="Provide at least one of text, audioS3Key, or imageS3Key.",
+                detail="Floor update cannot be empty. Provide at least one of text, audioS3Key, or imageS3Key.",
             )
 
-        result = run_floor_workflow(
-            req,
-            workflow_deps,
-            compiled_graph=compiled_floor_graph,
+        normalized_req = req.model_copy(
+            update={
+                "audio_s3_key": req.audio_s3_key.strip() if has_audio else None,
+                "image_s3_key": req.image_s3_key.strip() if has_image else None,
+            }
         )
+
+        try:
+            result = run_floor_workflow(
+                normalized_req,
+                workflow_deps,
+                compiled_graph=compiled_floor_graph,
+            )
+        except InvalidMediaKeyError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         parsed_event = result.parsed_event
         updated_state = result.updated_state

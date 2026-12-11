@@ -248,7 +248,7 @@ export function AwsAuditModal({ card, onClose }: AwsAuditModalProps) {
               </button>
             </div>
 
-            <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-slate-900 px-3 py-2 font-mono text-[11px] text-emerald-300">
+            <div className="mt-2 max-w-full overflow-x-auto break-all rounded-lg border border-slate-200 bg-slate-900 px-3 py-2 font-mono text-[11px] text-emerald-300">
               {fullArn}
             </div>
 

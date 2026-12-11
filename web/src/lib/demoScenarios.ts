@@ -13,6 +13,7 @@ export interface DemoScenarioTrigger {
   station: ProductionStage;
   submittedBy: string;
   hasFixturePhoto: boolean;
+  samplePhotoPath?: string;
   impactPreview: string;
   request: FloorEventRequest;
 }
@@ -22,15 +23,16 @@ export const DEMO_SCENARIOS: DemoScenarioTrigger[] = [
     id: "scenario-1-hero-disruption",
     badge: "Scenario 1 · Hero",
     shortTitle: "Machine Jam + 15 Oil-Stained Pieces",
-    subtitle: "ORD-402 · Stitching · Includes fixture defect photo",
+    subtitle: "ORD-402 · Stitching · Uploads sample defect photo",
     station: "STITCHING",
     submittedBy: "Master Tariq",
     hasFixturePhoto: true,
+    samplePhotoPath: "/demo/oil_stain_polo.png",
     impactPreview: "PKR 45,000 penalty risk + MAT-01 PO + HITL cards",
     request: {
       text: "Master Tariq ki machine jam ho gayi, Order 402 ke 15 pieces pe oil stain aa gaya",
       audioS3Key: null,
-      imageS3Key: "fixtures/media/oil_stain_polo.jpg",
+      imageS3Key: null,
       station: "STITCHING",
       submittedBy: "Master Tariq",
     },

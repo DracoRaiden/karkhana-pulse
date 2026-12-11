@@ -26,11 +26,19 @@ from contracts.schemas import (
 )
 
 ORDER_CODE_RE = re.compile(r"\b(?:ORD[-\s]?|ORDER\s+)(\d{3,4})\b", re.IGNORECASE)
-QTY_WITH_UNIT_RE = re.compile(
-    r"\b(\d{1,4})\s*(?:pieces?|pcs|hoodies?|polos?|shirts?|jackets?|shorts?|sets?|units?|sweatshirts?|panels?|cartons?)\b",
+MAX_SANE_FLOOR_QTY = 1000
+TIMESTAMP_OR_DATE_RE = re.compile(
+    r"\b\d{1,2}:\d{2}(?::\d{2})?\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b|\+92[-\d]+"
+)
+CURRENCY_AMOUNT_RE = re.compile(
+    r"\b(?:pkr|rs\.?)\s*[\d,]+(?:\.\d+)?\b",
     re.IGNORECASE,
 )
-STANDALONE_QTY_RE = re.compile(r"\b(\d{1,4})\b")
+QTY_WITH_UNIT_RE = re.compile(
+    r"(?<!\w)(-?\d+)\s*(?:pieces?|pcs|hoodies?|polos?|shirts?|jackets?|shorts?|sets?|units?|sweatshirts?|panels?|cartons?)\b",
+    re.IGNORECASE,
+)
+STANDALONE_QTY_RE = re.compile(r"(?<!\w)(-?\d+)\b")
 
 MACHINE_DOWN_KEYWORDS = (
     "machine",
@@ -59,8 +67,16 @@ ABSENT_KEYWORDS = (
 
 SCRAP_KEYWORDS = (
     "oil stain",
+    "oil lg",
+    "oil lag",
+    "oil gir",
+    "tel lag",
+    "tel gir",
     "stain",
     "daagh",
+    "daag",
+    "dagh",
+    "khrab",
     "torn",
     "phat",
     "burn",
@@ -143,15 +159,24 @@ def _extract_order_code(text: str) -> str | None:
     return f"ORD-{match.group(1)}"
 
 
+def _clamp_floor_qty(raw_value: int) -> int:
+    """Clamp parsed piece counts safely against negative values and absurd typos."""
+    if raw_value <= 0:
+        return 0
+    return min(raw_value, MAX_SANE_FLOOR_QTY)
+
+
 def _extract_quantity(text: str) -> int:
-    # Remove order references (e.g. "Order 402", "ORD-401") before scanning for piece counts
+    # Remove order references, dates/times, phones, and PKR amounts before scanning piece counts
     cleaned = ORDER_CODE_RE.sub(" ", text)
+    cleaned = TIMESTAMP_OR_DATE_RE.sub(" ", cleaned)
+    cleaned = CURRENCY_AMOUNT_RE.sub(" ", cleaned)
     unit_match = QTY_WITH_UNIT_RE.search(cleaned)
     if unit_match:
-        return int(unit_match.group(1))
+        return _clamp_floor_qty(int(unit_match.group(1)))
     generic_match = STANDALONE_QTY_RE.search(cleaned)
     if generic_match:
-        return int(generic_match.group(1))
+        return _clamp_floor_qty(int(generic_match.group(1)))
     return 0
 
 
@@ -231,9 +256,7 @@ class DeterministicLocalParser(FloorEventParser, BootstrapParser):
 
         # Match worker mentioned in message body first, then fall back to submitted_by
         worker_name = _match_worker_in_text(raw_text, state) or req.submitted_by
-        order_code = _extract_order_code(raw_text) or _infer_order_from_context(
-            state, worker_name, station
-        )
+        explicit_order_code = _extract_order_code(raw_text)
 
         machine_down = any(kw in lower_text for kw in MACHINE_DOWN_KEYWORDS)
         worker_absent = any(kw in lower_text for kw in ABSENT_KEYWORDS)
@@ -243,8 +266,28 @@ class DeterministicLocalParser(FloorEventParser, BootstrapParser):
         has_defect_image = bool(req.image_s3_key) and not any(
             kw in lower_text for kw in PROGRESS_KEYWORDS
         )
-
+        has_progress_keyword = any(kw in lower_text for kw in PROGRESS_KEYWORDS)
         qty = _extract_quantity(raw_text)
+        stage_to_hint = _detect_stage_to(raw_text, station)
+
+        has_operational_signal = any(
+            (
+                machine_down,
+                worker_absent,
+                has_scrap,
+                has_rework,
+                has_defect_image,
+                has_progress_keyword,
+                qty > 0,
+                stage_to_hint is not None,
+            )
+        )
+        order_code = explicit_order_code or (
+            _infer_order_from_context(state, worker_name, station)
+            if has_operational_signal
+            else None
+        )
+
         defect_assessment: DefectAssessment | None = None
         good_qty = 0
 
@@ -256,7 +299,10 @@ class DeterministicLocalParser(FloorEventParser, BootstrapParser):
             )
             defect_qty = qty if qty > 0 else 1
 
-            if "oil stain" in lower_text or "stain" in lower_text:
+            if any(
+                kw in lower_text
+                for kw in ("oil stain", "stain", "oil lg", "oil lag", "oil gir", "tel lag", "tel gir", "daagh", "daag", "dagh")
+            ):
                 defect_type = "machine_oil_stain"
             elif "torn" in lower_text or "phat" in lower_text:
                 defect_type = "torn_seam"
@@ -295,11 +341,11 @@ class DeterministicLocalParser(FloorEventParser, BootstrapParser):
                 ),
             )
         elif not worker_absent and not machine_down and (
-            qty > 0 or any(kw in lower_text for kw in PROGRESS_KEYWORDS)
+            qty > 0 or has_progress_keyword
         ):
             good_qty = qty
 
-        stage_to = _detect_stage_to(raw_text, station)
+        stage_to = stage_to_hint
         if stage_to is None and good_qty > 0:
             stage_to = station
 
@@ -327,6 +373,7 @@ class DeterministicLocalParser(FloorEventParser, BootstrapParser):
     ) -> WorkshopStateSnapshot:
         """Build Day-0 snapshot from the sample fixture or uploaded chat text."""
         snapshot = seed_snapshot.model_copy(deep=True)
+        snapshot.is_synthetic_data = True
         snapshot.last_updated = now_pkt_iso()
 
         if req.use_sample_fixture or not req.chat_text or not req.chat_text.strip():

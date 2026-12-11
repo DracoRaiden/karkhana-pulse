@@ -206,28 +206,28 @@ export function ApprovalCardItem({
       {/* Rupee Impact Strip (3 compact columns) */}
       {showRupeeStrip && (
         <div className="mt-3 grid grid-cols-3 divide-x divide-slate-200/80 rounded-xl border border-slate-200/90 bg-slate-50/80 py-2 text-center">
-          <div className="px-2">
+          <div className="min-w-0 px-1.5 sm:px-2">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
               Fix Cost
             </p>
-            <p className="mt-0.5 font-mono text-xs font-bold text-slate-800 tabular-nums">
+            <p className="mt-0.5 truncate font-mono text-[11px] font-bold text-slate-800 tabular-nums sm:text-xs">
               {formatPkr(card.fixCostPkr)}
             </p>
           </div>
-          <div className="px-2">
+          <div className="min-w-0 px-1.5 sm:px-2">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
               Protected
             </p>
-            <p className="mt-0.5 font-mono text-xs font-bold text-slate-900 tabular-nums">
+            <p className="mt-0.5 truncate font-mono text-[11px] font-bold text-slate-900 tabular-nums sm:text-xs">
               {formatPkr(card.pkrProtected)}
             </p>
           </div>
-          <div className="px-2">
+          <div className="min-w-0 px-1.5 sm:px-2">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
               Net Saved
             </p>
             <p
-              className={`mt-0.5 font-mono text-xs font-extrabold tabular-nums ${
+              className={`mt-0.5 truncate font-mono text-[11px] font-extrabold tabular-nums sm:text-xs ${
                 card.netPkrSaved > 0 ? "text-emerald-700" : "text-slate-700"
               }`}
             >

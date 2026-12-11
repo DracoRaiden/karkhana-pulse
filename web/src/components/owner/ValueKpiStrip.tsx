@@ -101,7 +101,7 @@ export function ValueKpiStrip({
             <ShieldCheck className="h-3.5 w-3.5" />
           </span>
         </div>
-        <p className="mt-2.5 font-mono text-2xl font-bold tracking-tight text-emerald-700 tabular-nums sm:text-[28px]">
+        <p className="mt-2.5 break-words font-mono text-xl font-bold tracking-tight text-emerald-700 tabular-nums sm:text-2xl lg:text-[28px]">
           {loading && !state ? "—" : formatPkr(pkrSavedToday)}
         </p>
         <p className="mt-2 text-[11px] font-medium text-slate-500">
@@ -136,7 +136,7 @@ export function ValueKpiStrip({
           </span>
         </div>
         <p
-          className={`mt-2.5 font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-[28px] ${
+          className={`mt-2.5 break-words font-mono text-xl font-bold tracking-tight tabular-nums sm:text-2xl lg:text-[28px] ${
             pkrAtRisk > 0 ? "text-rose-600" : "text-slate-900"
           }`}
         >

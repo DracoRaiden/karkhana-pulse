@@ -11,6 +11,7 @@ import logging
 import mimetypes
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
+from urllib.parse import unquote
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
@@ -28,10 +29,11 @@ class InvalidMediaKeyError(ValueError):
 
 def sanitize_s3_key(s3_key: str) -> str:
     """Validate and normalize a relative S3/local media key safely."""
-    raw = (s3_key or "").strip().replace("\\", "/")
+    decoded = unquote(s3_key or "")
+    raw = decoded.strip().replace("\\", "/")
     if not raw:
         raise InvalidMediaKeyError("Media key must not be empty.")
-    if "\x00" in raw:
+    if "\x00" in raw or "\x00" in (s3_key or ""):
         raise InvalidMediaKeyError("Media key contains null byte.")
     if raw.startswith("/") or ":" in raw:
         raise InvalidMediaKeyError(f"Unsafe absolute or drive-prefixed media key: {s3_key!r}")
@@ -102,6 +104,7 @@ def guess_content_type(
         ".wav": "audio/wav",
         ".ogg": "audio/ogg",
         ".mp4": "audio/mp4",
+        ".m4a": "audio/mp4",
         ".txt": "text/plain; charset=utf-8",
     }
     if ext in explicit:

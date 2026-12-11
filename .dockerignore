@@ -1,0 +1,33 @@
+# Exclude non-backend artifacts from Docker build context
+.git/
+.gitignore
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Frontend & IaC directories (deployed separately via AWS Amplify & SAM/CDK)
+web/
+infra/
+
+# Secrets & local runtime state (inject via AWS App Runner / ECS / Lambda env vars)
+.env
+.env.*
+*.pem
+*.key
+.local_state/
+agents/.local_uploads/
+tmp/
+
+# Test suites & editor/OS files
+agents/tests/
+contracts/test_contracts.py
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

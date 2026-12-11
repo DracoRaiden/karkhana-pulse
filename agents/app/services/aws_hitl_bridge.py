@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 from typing import Any
 from uuid import uuid4
@@ -71,6 +72,7 @@ class StepFunctionsHitlBridge(HitlBridge):
         self._sfn_client = sfn_client
         self._poll_retries = max(0, int(poll_retries))
         self._poll_interval_seconds = max(0.0, float(poll_interval_seconds))
+        self._decision_lock = threading.RLock()
 
     def _get_sfn_client(self) -> Any:
         if self._sfn_client is None:
@@ -156,95 +158,106 @@ class StepFunctionsHitlBridge(HitlBridge):
         approval_id: str,
         req: ApprovalDecisionRequest,
     ) -> tuple[ApprovalCard, WorkshopStateSnapshot, ActionExecutionResult]:
-        record = self._repo.get_internal_approval(approval_id)
-        if record is None:
-            raise ApprovalNotFoundError(f"Approval '{approval_id}' not found.")
+        with self._decision_lock:
+            record = self._repo.get_internal_approval(approval_id)
+            if record is None:
+                raise ApprovalNotFoundError(f"Approval '{approval_id}' not found.")
 
-        if record.status != ApprovalStatus.PENDING.value:
-            raise ApprovalAlreadyResolvedError(
-                f"Approval '{approval_id}' is already resolved with status '{record.status}'."
+            if record.status != ApprovalStatus.PENDING.value:
+                raise ApprovalAlreadyResolvedError(
+                    f"Approval '{approval_id}' is already resolved with status '{record.status}'."
+                )
+
+            record = self._await_task_token(approval_id, record)
+            assert record.task_token is not None  # guaranteed by _await_task_token
+
+            ts = now_pkt_iso()
+            snapshot = self._repo.get_snapshot()
+            decision_val = (
+                req.decision.value
+                if isinstance(req.decision, ApprovalDecision)
+                else str(req.decision)
             )
 
-        record = self._await_task_token(approval_id, record)
-        assert record.task_token is not None  # guaranteed by _await_task_token
+            # Apply owner edits before deterministic execution when EDIT_APPROVE is chosen
+            edited_msg_clean: str | None = None
+            if decision_val == ApprovalDecision.EDIT_APPROVE.value:
+                if req.edited_message and req.edited_message.strip():
+                    edited_msg_clean = req.edited_message.strip()
+                    record.draft_message_roman_urdu = edited_msg_clean
+                if req.edited_payload:
+                    record.proposed_payload = {
+                        **record.proposed_payload,
+                        **req.edited_payload,
+                    }
 
-        ts = now_pkt_iso()
-        snapshot = self._repo.get_snapshot()
-        decision_val = (
-            req.decision.value
-            if isinstance(req.decision, ApprovalDecision)
-            else str(req.decision)
-        )
+            execution_result = execute_approved_action(snapshot, record, req)
 
-        # Apply owner edits before deterministic execution when EDIT_APPROVE is chosen
-        if decision_val == ApprovalDecision.EDIT_APPROVE.value:
-            if req.edited_message and req.edited_message.strip():
-                record.draft_message_roman_urdu = req.edited_message.strip()
-            if req.edited_payload:
-                record.proposed_payload = {
-                    **record.proposed_payload,
-                    **req.edited_payload,
+            sfn = self._get_sfn_client()
+            if decision_val in (
+                ApprovalDecision.APPROVE.value,
+                ApprovalDecision.EDIT_APPROVE.value,
+            ):
+                record.status = (
+                    ApprovalStatus.EDITED_APPROVED
+                    if decision_val == ApprovalDecision.EDIT_APPROVE.value
+                    else ApprovalStatus.APPROVED
+                )
+                sf_action = "SEND_TASK_SUCCESS"
+                callback_output = {
+                    "approvalId": record.approval_id,
+                    "decision": decision_val,
+                    "status": record.status.value,
+                    "finalMessage": record.draft_message_roman_urdu,
+                    "finalPayload": record.proposed_payload,
+                    "ownerNote": req.owner_note,
+                    "resolvedAt": ts,
                 }
+                sfn.send_task_success(
+                    taskToken=record.task_token,
+                    output=json.dumps(callback_output, ensure_ascii=False),
+                )
+            else:
+                record.status = ApprovalStatus.REJECTED
+                sf_action = "SEND_TASK_FAILURE"
+                reject_cause = (
+                    req.owner_note.strip()
+                    if req.owner_note and req.owner_note.strip()
+                    else "Rejected by workshop owner"
+                )
+                sfn.send_task_failure(
+                    taskToken=record.task_token,
+                    error="OwnerRejected",
+                    cause=reject_cause,
+                )
 
-        execution_result = execute_approved_action(snapshot, record, req)
-
-        sfn = self._get_sfn_client()
-        if decision_val in (
-            ApprovalDecision.APPROVE.value,
-            ApprovalDecision.EDIT_APPROVE.value,
-        ):
-            record.status = (
-                ApprovalStatus.EDITED_APPROVED
-                if decision_val == ApprovalDecision.EDIT_APPROVE.value
-                else ApprovalStatus.APPROVED
+            record.resolved_at = ts
+            edited_clause = (
+                f' Edited message: "{edited_msg_clean}".'
+                if edited_msg_clean
+                else ""
             )
-            sf_action = "SEND_TASK_SUCCESS"
-            callback_output = {
-                "approvalId": record.approval_id,
-                "decision": decision_val,
-                "status": record.status.value,
-                "finalMessage": record.draft_message_roman_urdu,
-                "finalPayload": record.proposed_payload,
-                "ownerNote": req.owner_note,
-                "resolvedAt": ts,
-            }
-            sfn.send_task_success(
-                taskToken=record.task_token,
-                output=json.dumps(callback_output, ensure_ascii=False),
+            note_clause = (
+                f" Owner note: {req.owner_note.strip()}" if req.owner_note else ""
             )
-        else:
-            record.status = ApprovalStatus.REJECTED
-            sf_action = "SEND_TASK_FAILURE"
-            reject_cause = (
-                req.owner_note.strip()
-                if req.owner_note and req.owner_note.strip()
-                else "Rejected by workshop owner"
-            )
-            sfn.send_task_failure(
-                taskToken=record.task_token,
-                error="OwnerRejected",
-                cause=reject_cause,
+            record.audit_trail.append(
+                AuditEntry(
+                    timestamp=ts,
+                    actor="Owner",
+                    action=sf_action,
+                    details=(
+                        f"Decision={decision_val}. {execution_result.details}"
+                        f"{edited_clause}{note_clause}"
+                    ).strip(),
+                )
             )
 
-        record.resolved_at = ts
-        note_clause = f" Owner note: {req.owner_note.strip()}" if req.owner_note else ""
-        record.audit_trail.append(
-            AuditEntry(
-                timestamp=ts,
-                actor="Owner",
-                action=sf_action,
-                details=(
-                    f"Decision={decision_val}. {execution_result.details}{note_clause}"
-                ).strip(),
-            )
-        )
+            snapshot.last_updated = ts
+            self._repo.save_snapshot(snapshot)
+            saved_record = self._repo.save_internal_approval(record)
+            updated_snapshot = self._repo.recompute_summary_metrics()
 
-        snapshot.last_updated = ts
-        self._repo.save_snapshot(snapshot)
-        saved_record = self._repo.save_internal_approval(record)
-        updated_snapshot = self._repo.recompute_summary_metrics()
-
-        return saved_record.to_public(), updated_snapshot, execution_result
+            return saved_record.to_public(), updated_snapshot, execution_result
 
     def resolve_approval(
         self,

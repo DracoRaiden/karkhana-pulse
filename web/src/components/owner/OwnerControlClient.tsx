@@ -138,7 +138,7 @@ export function OwnerControlClient() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 lg:py-6">
+    <div className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 lg:pt-6">
       {/* Owner Sub-Header & Phase-4-Ready Navigation Tabs */}
       <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 md:flex-row md:items-center md:justify-between">
         <div>
@@ -188,7 +188,7 @@ export function OwnerControlClient() {
         <div
           role="tablist"
           aria-label="Owner control modules"
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1"
+          className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1"
         >
           <button
             type="button"

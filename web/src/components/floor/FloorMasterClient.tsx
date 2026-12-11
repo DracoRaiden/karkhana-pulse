@@ -58,6 +58,50 @@ function formatTimer(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
+const AUDIO_MIME_PRIORITY = [
+  "audio/webm;codecs=opus",
+  "audio/webm",
+  "audio/mp4",
+  "audio/ogg;codecs=opus",
+] as const;
+
+function pickSupportedAudioMimeType(): string {
+  if (
+    typeof MediaRecorder === "undefined" ||
+    typeof MediaRecorder.isTypeSupported !== "function"
+  ) {
+    return "";
+  }
+  for (const candidate of AUDIO_MIME_PRIORITY) {
+    try {
+      if (MediaRecorder.isTypeSupported(candidate)) {
+        return candidate;
+      }
+    } catch {
+      // Ignore unsupported probe errors on restricted mobile WebViews
+    }
+  }
+  return "";
+}
+
+function resolveAudioUploadMeta(rawMimeType: string | undefined): {
+  extension: "webm" | "m4a" | "ogg";
+  contentType: string;
+} {
+  const normalized = (rawMimeType || "").toLowerCase();
+  if (
+    normalized.includes("mp4") ||
+    normalized.includes("m4a") ||
+    normalized.includes("aac")
+  ) {
+    return { extension: "m4a", contentType: "audio/mp4" };
+  }
+  if (normalized.includes("ogg")) {
+    return { extension: "ogg", contentType: "audio/ogg" };
+  }
+  return { extension: "webm", contentType: "audio/webm" };
+}
+
 export function FloorMasterClient() {
   const { state, applySnapshot, pushToast } = useWorkshopSync();
 
@@ -119,13 +163,39 @@ export function FloorMasterClient() {
     feedEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [floorEvents.length]);
 
-  // Clean up object URLs & recorder on unmount
+  const stopMediaStream = () => {
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch {
+          // Track may already be ended
+        }
+      });
+      mediaStreamRef.current = null;
+    }
+  };
+
+  // Clean up object URLs, recorder & microphone tracks on unmount
   useEffect(() => {
     return () => {
-      if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
-      if (mediaStreamRef.current) {
-        mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      if (recordingTimerRef.current) {
+        clearInterval(recordingTimerRef.current);
+        recordingTimerRef.current = null;
       }
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        try {
+          recorder.ondataavailable = null;
+          recorder.onstop = null;
+          recorder.onerror = null;
+          recorder.stop();
+        } catch {
+          // Ignore recorder teardown errors on unmount
+        }
+      }
+      mediaRecorderRef.current = null;
+      stopMediaStream();
     };
   }, []);
 
@@ -218,7 +288,13 @@ export function FloorMasterClient() {
     }
     const recorder = mediaRecorderRef.current;
     if (recorder && recorder.state !== "inactive") {
-      recorder.stop();
+      try {
+        recorder.stop();
+      } catch {
+        stopMediaStream();
+      }
+    } else {
+      stopMediaStream();
     }
     setIsRecording(false);
   };
@@ -249,14 +325,9 @@ export function FloorMasterClient() {
       recordingSecRef.current = 0;
       setRecordingSec(0);
 
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-        ? "audio/webm;codecs=opus"
-        : MediaRecorder.isTypeSupported("audio/webm")
-          ? "audio/webm"
-          : "";
-
-      const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
+      const chosenMimeType = pickSupportedAudioMimeType();
+      const recorder = chosenMimeType
+        ? new MediaRecorder(stream, { mimeType: chosenMimeType })
         : new MediaRecorder(stream);
       mediaRecorderRef.current = recorder;
 
@@ -266,14 +337,30 @@ export function FloorMasterClient() {
         }
       };
 
+      recorder.onerror = () => {
+        if (recordingTimerRef.current) {
+          clearInterval(recordingTimerRef.current);
+          recordingTimerRef.current = null;
+        }
+        stopMediaStream();
+        mediaRecorderRef.current = null;
+        audioChunksRef.current = [];
+        setIsRecording(false);
+        setMicNotice(
+          "Voice recording interrupted by browser. Please try again or type Roman Urdu below.",
+        );
+      };
+
       recorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        mediaStreamRef.current = null;
+        // Immediately release microphone hardware so the OS red mic indicator turns off
+        stopMediaStream();
+        mediaRecorderRef.current = null;
 
         const duration = Math.max(1, recordingSecRef.current);
-        const blob = new Blob(audioChunksRef.current, {
-          type: "audio/webm",
-        });
+        const { extension, contentType } = resolveAudioUploadMeta(
+          recorder.mimeType || chosenMimeType,
+        );
+        const blob = new Blob(audioChunksRef.current, { type: contentType });
         audioChunksRef.current = [];
 
         if (blob.size === 0) {
@@ -284,17 +371,13 @@ export function FloorMasterClient() {
         setUploadingAudio(true);
         setPipelineStepIndex(0);
         try {
-          const filename = `voice_note_${Date.now()}.webm`;
+          const filename = `voice_note_${Date.now()}.${extension}`;
           const presigned = await requestUploadUrl({
             filename,
-            contentType: "audio/webm",
+            contentType,
             mediaType: "audio",
           });
-          await uploadFileToPresignedUrl(
-            presigned.uploadUrl,
-            blob,
-            "audio/webm",
-          );
+          await uploadFileToPresignedUrl(presigned.uploadUrl, blob, contentType);
           setAudioS3Key(presigned.s3Key);
           setAudioDurationSec(duration);
           pushToast({
@@ -325,6 +408,9 @@ export function FloorMasterClient() {
         setRecordingSec(recordingSecRef.current);
       }, 1000);
     } catch {
+      stopMediaStream();
+      mediaRecorderRef.current = null;
+      setIsRecording(false);
       setMicNotice(
         "Microphone access denied or unavailable. Type Roman Urdu below or pick a Quick Demo Scenario.",
       );
@@ -429,7 +515,42 @@ export function FloorMasterClient() {
     setStation(scenario.station);
     setSubmittedBy(scenario.submittedBy);
     setScenariosExpanded(false);
-    await executeFloorSubmission(scenario.request, false);
+
+    let uploadedSampleKey: string | null = scenario.request.imageS3Key ?? null;
+
+    if (scenario.samplePhotoPath) {
+      setUploadingImage(true);
+      setPipelineStepIndex(0);
+      try {
+        const res = await fetch(scenario.samplePhotoPath);
+        if (res.ok) {
+          const blob = await res.blob();
+          const contentType = blob.type || "image/png";
+          const filename =
+            scenario.samplePhotoPath.split("/").pop() || "oil_stain_polo.png";
+          const presigned = await requestUploadUrl({
+            filename,
+            contentType,
+            mediaType: "image",
+          });
+          await uploadFileToPresignedUrl(presigned.uploadUrl, blob, contentType);
+          uploadedSampleKey = presigned.s3Key;
+        }
+      } catch {
+        // Fail gracefully to text-only if sample photo fetch/upload is unavailable
+        uploadedSampleKey = null;
+      } finally {
+        setUploadingImage(false);
+      }
+    }
+
+    await executeFloorSubmission(
+      {
+        ...scenario.request,
+        imageS3Key: uploadedSampleKey,
+      },
+      false,
+    );
   };
 
   const canSend =
@@ -449,9 +570,9 @@ export function FloorMasterClient() {
         : null;
 
   return (
-    <div className="flex min-h-[calc(100dvh-104px)] w-full flex-col items-center md:justify-center md:px-4 md:py-6 lg:min-h-[calc(100dvh-61px)]">
+    <div className="flex min-h-[calc(100dvh-104px)] w-full flex-col items-center overflow-x-hidden md:justify-center md:px-4 md:py-6 lg:min-h-[calc(100dvh-61px)]">
       {/* Mobile full-bleed / Desktop sleek phone-panel frame */}
-      <div className="flex h-[calc(100dvh-104px)] w-full flex-col bg-white md:h-[min(780px,calc(100dvh-108px))] md:max-w-[460px] md:overflow-hidden md:rounded-3xl md:border md:border-slate-200 md:shadow-lg md:shadow-slate-900/5">
+      <div className="flex h-[calc(100dvh-104px)] w-full max-w-full flex-col overflow-hidden bg-white md:h-[min(780px,calc(100dvh-108px))] md:max-w-[460px] md:rounded-3xl md:border md:border-slate-200 md:shadow-lg md:shadow-slate-900/5">
         {/* Compact Floor Header */}
         <div className="shrink-0 border-b border-slate-200 bg-white px-3.5 pt-3 pb-2.5">
           <div className="flex items-center justify-between gap-2">
@@ -475,7 +596,7 @@ export function FloorMasterClient() {
                   aria-label="Select floor supervisor"
                   value={submittedBy}
                   onChange={(e) => setSubmittedBy(e.target.value)}
-                  className="h-8 rounded-lg border border-slate-200 bg-slate-50 pr-2 pl-6 text-xs font-semibold text-slate-800 focus:border-slate-400 focus:bg-white focus:outline-none"
+                  className="h-8 max-w-[122px] truncate rounded-lg border border-slate-200 bg-slate-50 pr-2 pl-6 text-xs font-semibold text-slate-800 focus:border-slate-400 focus:bg-white focus:outline-none sm:max-w-none"
                 >
                   {supervisors.map((name) => (
                     <option key={name} value={name}>
