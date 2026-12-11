@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowRight,
   AudioLines,
   Check,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { getWorkshopState } from "@/lib/api";
 import { formatPkr } from "@/lib/format";
+import { LandingBackdrop } from "@/components/landing/LandingBackdrop";
 
 type TriggerId = "voice" | "photo" | "batch";
 type ApprovalPhase = "idle" | "paused" | "approving" | "approved";
@@ -152,44 +154,71 @@ export function InteractiveHero() {
   const hoodiePercent = Math.round((hoodiePieces / 160) * 100);
 
   return (
-    <section
-      id="try-it"
-      className="border-b border-[#E2DFD7] bg-[#F7F6F2] pt-10 pb-14 sm:pt-14 sm:pb-20"
-    >
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
-        {/* Compact Centered Header */}
-        <div className="mx-auto max-w-3xl text-center">
-          <h1 className="text-[38px] leading-[1.08] font-extrabold tracking-tight text-[#111827] sm:text-5xl lg:text-[56px]">
-            Floor sends WhatsApp.{" "}
-            <span className="text-[#065F46]">Owner stays in control.</span>
-          </h1>
+    <>
+      {/* SECTION 1: Full-Page Editorial Hero */}
+      <section className="relative flex min-h-[calc(100dvh-4.5rem)] flex-col justify-center overflow-hidden border-b border-[#E2DFD7] bg-[#F7F6F2] py-20 sm:py-28">
+        <LandingBackdrop variant="hero" />
+        <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-3xl text-center">
+            <h1 className="text-[38px] leading-[1.08] font-extrabold tracking-tight text-[#111827] sm:text-5xl lg:text-[60px]">
+              Floor sends WhatsApp.{" "}
+              <span className="text-[#065F46]">Owner stays in control.</span>
+            </h1>
 
-          <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-[#374151]">
-            Turn Urdu voice notes and photos into live factory updates and 1-tap
-            approvals.
-          </p>
+            <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-[#374151] sm:text-xl">
+              Turn Urdu voice notes and photos into live factory updates and
+              1-tap approvals.
+            </p>
 
-          <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-            <Link
-              href="/owner?tour=start"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#065F46] px-6 text-base font-semibold text-white shadow-sm transition-colors hover:bg-[#047857]"
-            >
-              <span>Launch Real Workshop</span>
-              <ArrowRight className="h-5 w-5" />
-            </Link>
+            <div className="mt-9 flex flex-col items-stretch justify-center gap-3.5 sm:flex-row sm:items-center">
+              <Link
+                href="/owner?tour=start"
+                className="inline-flex min-h-13 items-center justify-center gap-2 rounded-xl bg-[#065F46] px-7 text-base font-semibold text-white shadow-sm transition-colors hover:bg-[#047857]"
+              >
+                <span>Launch Real Workshop</span>
+                <ArrowRight className="h-5 w-5" />
+              </Link>
 
-            <Link
-              href="/floor"
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#CFCBC0] bg-white px-6 text-base font-semibold text-[#111827] transition-colors hover:border-[#065F46] hover:bg-[#ECFDF5]/40"
-            >
-              <Smartphone className="h-5 w-5 text-[#065F46]" />
-              <span>Open Floor Phone</span>
-            </Link>
+              <Link
+                href="/floor"
+                className="inline-flex min-h-13 items-center justify-center gap-2 rounded-xl border border-[#CFCBC0] bg-white px-7 text-base font-semibold text-[#111827] transition-colors hover:border-[#065F46] hover:bg-[#ECFDF5]/40"
+              >
+                <Smartphone className="h-5 w-5 text-[#065F46]" />
+                <span>Open Floor Phone</span>
+              </Link>
+            </div>
+
+            <div className="mt-14 flex justify-center">
+              <a
+                href="#try-it"
+                className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[#E2DFD7] bg-white/90 px-5 text-sm font-semibold text-[#374151] shadow-xs backdrop-blur-xs transition-colors hover:border-[#065F46] hover:text-[#065F46]"
+              >
+                <span>Try Interactive Sandbox</span>
+                <ArrowDown className="h-4 w-4 text-[#065F46]" />
+              </a>
+            </div>
           </div>
         </div>
+      </section>
 
-        {/* Centerpiece Split-Screen Interactive Stage */}
-        <div className="mt-10 rounded-3xl border border-[#E2DFD7] bg-white/85 p-3 shadow-lg shadow-[#111827]/[0.05] sm:mt-12 sm:p-5">
+      {/* SECTION 2: Dedicated Full-Page Interactive Workshop Sandbox */}
+      <section
+        id="try-it"
+        className="relative scroll-mt-18 flex min-h-[100dvh] flex-col justify-center overflow-hidden border-b border-[#E2DFD7] bg-white py-24 sm:py-32 lg:py-36"
+      >
+        <LandingBackdrop variant="sandbox" />
+        <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="text-[30px] leading-tight font-extrabold tracking-tight text-[#111827] sm:text-4xl">
+              Try the live workshop sandbox.
+            </h2>
+            <p className="mt-3 text-base text-[#374151] sm:text-lg">
+              Tap a floor message on the left and watch the Owner Board react.
+            </p>
+          </div>
+
+          {/* Centerpiece Split-Screen Interactive Stage */}
+          <div className="mt-10 rounded-3xl border border-[#E2DFD7] bg-[#F7F6F2] p-3 shadow-lg shadow-[#111827]/[0.05] sm:p-5">
           {/* Stage Top Bar */}
           <div className="mb-3 flex items-center justify-between gap-3 px-1 sm:mb-4">
             <div className="flex items-center gap-2 text-sm font-semibold text-[#374151]">
@@ -749,7 +778,8 @@ export function InteractiveHero() {
             )}
           </div>
         </div>
-      </div>
-    </section>
+        </div>
+      </section>
+    </>
   );
 }

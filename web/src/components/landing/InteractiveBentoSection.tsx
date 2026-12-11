@@ -19,6 +19,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import { LandingBackdrop } from "@/components/landing/LandingBackdrop";
 
 const RAW_WHATSAPP_LINES = [
   "ORD-402 200 polo Nordic",
@@ -93,9 +94,10 @@ export function InteractiveBentoSection() {
   return (
     <section
       id="features"
-      className="border-b border-[#E2DFD7] bg-[#F7F6F2] py-16 sm:py-22"
+      className="relative scroll-mt-18 flex min-h-[100dvh] flex-col justify-center overflow-hidden border-b border-[#E2DFD7] bg-white py-28 sm:py-36 lg:py-44"
     >
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
+      <LandingBackdrop variant="bento" />
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-[30px] leading-tight font-extrabold tracking-tight text-[#111827] sm:text-4xl">
             Click each card to test.

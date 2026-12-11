@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Wallet,
 } from "lucide-react";
+import { LandingBackdrop } from "@/components/landing/LandingBackdrop";
 
 type Mode = "before" | "after";
 
@@ -114,9 +115,10 @@ export function BeforeAfterSection() {
   return (
     <section
       id="before-after"
-      className="border-b border-[#E2DFD7] bg-white py-16 sm:py-22"
+      className="relative scroll-mt-18 flex min-h-[100dvh] flex-col justify-center overflow-hidden border-b border-[#E2DFD7] bg-[#F7F6F2] py-28 sm:py-36 lg:py-44"
     >
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8">
+      <LandingBackdrop variant="beforeAfter" />
+      <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
         {/* Header + Tactile Segmented Toggle */}
         <div className="flex flex-col items-center text-center">
           <h2 className="text-[30px] leading-tight font-extrabold tracking-tight text-[#111827] sm:text-4xl">
@@ -126,7 +128,7 @@ export function BeforeAfterSection() {
           <div
             role="tablist"
             aria-label="Compare before and after Karkhana Pulse"
-            className="mt-7 inline-grid w-full max-w-xl grid-cols-2 rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-1.5"
+            className="mt-7 inline-grid w-full max-w-xl grid-cols-2 rounded-2xl border border-[#E2DFD7] bg-white p-1.5"
           >
             <button
               type="button"
@@ -175,7 +177,7 @@ export function BeforeAfterSection() {
         </div>
 
         {/* Single Morphing Visual Canvas */}
-        <div className="mt-8 overflow-hidden rounded-3xl border border-[#E2DFD7] bg-[#F7F6F2] p-4 sm:p-8">
+        <div className="mt-8 overflow-hidden rounded-3xl border border-[#E2DFD7] bg-white p-4 shadow-xs sm:p-8">
           <AnimatePresence mode="wait">
             {mode === "before" ? (
               <motion.div
