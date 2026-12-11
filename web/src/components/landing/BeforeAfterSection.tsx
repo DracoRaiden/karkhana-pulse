@@ -97,7 +97,7 @@ const PROBLEM_METERS = [
 const CALM_STEPS = [
   {
     num: "01",
-    title: "Floor talks in Urdu",
+    title: "Karigars talk in Urdu",
     caption: "Voice notes or photos",
     chip: "WhatsApp Ready",
     icon: Mic,
@@ -111,9 +111,9 @@ const CALM_STEPS = [
   },
   {
     num: "03",
-    title: "Owner approves in 1 tap",
+    title: "Management approves in 1 tap",
     caption: "Nothing moves without you",
-    chip: "Owner Final Say",
+    chip: "Management Final Say",
     icon: ShieldCheck,
   },
 ] as const;

@@ -457,7 +457,7 @@ export function InteractiveSandboxSection() {
                       Karigar&apos;s Phone
                     </p>
                     <p className="text-sm text-[#A7F3D0]">
-                      Al-Faisal Stitching Floor
+                      Al-Faisal Stitching Team
                     </p>
                   </div>
                 </div>
@@ -1055,7 +1055,7 @@ export function InteractiveSandboxSection() {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-sm font-bold text-[#B45309]">
-                            1-Tap Owner Approval
+                            1-Tap Management Approval
                           </span>
                           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FDE68A] bg-white px-3 py-0.5 text-sm font-bold text-[#B45309]">
                             <span>

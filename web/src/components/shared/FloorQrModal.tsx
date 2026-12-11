@@ -63,7 +63,7 @@ export function FloorQrModal({ open, onClose }: FloorQrModalProps) {
               id="floor-qr-modal-title"
               className="mt-1 text-xl font-bold tracking-tight text-[#111827]"
             >
-              Open Floor App on your phone
+              Open Karigar App on your phone
             </h2>
           </div>
           <button
@@ -119,7 +119,7 @@ export function FloorQrModal({ open, onClose }: FloorQrModalProps) {
             onClick={onClose}
             className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#065F46] px-4 text-base font-semibold text-white transition-colors hover:bg-[#047857]"
           >
-            <span>Open Floor App</span>
+            <span>Open Karigar App</span>
             <ExternalLink className="h-4 w-4" />
           </Link>
         </div>

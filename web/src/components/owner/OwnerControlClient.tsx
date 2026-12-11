@@ -178,8 +178,8 @@ export function OwnerControlClient() {
       pushToast({
         title:
           createdCount > 0
-            ? `Floor crisis received · ${createdCount} approval${createdCount > 1 ? "s" : ""} ready`
-            : "Floor crisis processed",
+            ? `Karigar crisis received · ${createdCount} approval${createdCount > 1 ? "s" : ""} ready`
+            : "Karigar crisis processed",
         description:
           response.rippleImpact?.summary ??
           "ORD-402 updated with rescue options in Approvals.",
@@ -197,7 +197,7 @@ export function OwnerControlClient() {
       const detail =
         err instanceof ApiError
           ? err.detail
-          : "Could not simulate floor crisis.";
+          : "Could not simulate karigar crisis.";
       pushToast({
         title: "Simulation failed",
         description: detail,
@@ -320,7 +320,7 @@ export function OwnerControlClient() {
         </div>
 
         {/* 4 Focused Panel Nav Items */}
-        <nav aria-label="Owner workspace" className="flex-1 space-y-1 p-3">
+        <nav aria-label="Management workspace" className="flex-1 space-y-1 p-3">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activePanel === item.id;
@@ -374,7 +374,7 @@ export function OwnerControlClient() {
           >
             <span className="flex items-center gap-2">
               <Smartphone className="h-4 w-4 text-[#065F46]" />
-              <span>Switch to Floor App</span>
+              <span>Switch to Karigar App</span>
             </span>
             <ArrowRight className="h-4 w-4" />
           </Link>
@@ -487,7 +487,7 @@ export function OwnerControlClient() {
                     <span>
                       {isSimulatingCrisis
                         ? "Simulating Crisis…"
-                        : "Simulate Floor Crisis"}
+                        : "Simulate Karigar Crisis"}
                     </span>
                   </button>
                 )}
@@ -630,7 +630,7 @@ export function OwnerControlClient() {
                 </h2>
                 <p className="mt-1 text-base text-[#374151]">
                   Restore the starting synthetic workshop state or open the
-                  Floor App on a second phone.
+                  Karigar App on a second phone.
                 </p>
 
                 <div className="mt-5 flex flex-col gap-3 sm:flex-row">
@@ -658,7 +658,7 @@ export function OwnerControlClient() {
                     className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-5 text-base font-semibold text-[#065F46] transition-colors hover:bg-[#D1FAE5] cursor-pointer"
                   >
                     <QrCode className="h-4 w-4" />
-                    <span>Show Floor Phone QR Code</span>
+                    <span>Show Karigar Phone QR Code</span>
                   </button>
                 </div>
               </section>
@@ -668,7 +668,7 @@ export function OwnerControlClient() {
 
         {/* MOBILE STICKY BOTTOM NAVIGATION BAR (64px + safe-area, < lg) */}
         <nav
-          aria-label="Owner panels"
+          aria-label="Management panels"
           className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E2DFD7] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xs lg:hidden"
         >
           <div className="grid h-16 grid-cols-4">

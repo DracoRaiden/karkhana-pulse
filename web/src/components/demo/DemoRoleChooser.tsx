@@ -83,7 +83,7 @@ export function DemoRoleChooser() {
           transition={{ duration: 0.45, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
           className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2"
         >
-          {/* Card 1: Workshop Owner */}
+          {/* Card 1: Management */}
           <SpotlightTiltCard
             tiltDisabled
             liftY={-5}
@@ -95,7 +95,7 @@ export function DemoRoleChooser() {
               </div>
 
               <h2 className="mt-5 text-2xl font-bold tracking-tight text-[#111827]">
-                Owner Workspace
+                Management Panel
               </h2>
               <p className="mt-2.5 text-base leading-relaxed text-[#374151]">
                 Track orders, approve AI rescue plans in 1 tap, and manage
@@ -120,13 +120,13 @@ export function DemoRoleChooser() {
                 href="/owner"
                 className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#065F46] px-5 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#047857]"
               >
-                <span>Open Owner Workspace</span>
+                <span>Open Management Panel</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           </SpotlightTiltCard>
 
-          {/* Card 2: Floor Supervisor */}
+          {/* Card 2: Karigar */}
           <SpotlightTiltCard
             tiltDisabled
             liftY={-5}
@@ -138,7 +138,7 @@ export function DemoRoleChooser() {
               </div>
 
               <h2 className="mt-5 text-2xl font-bold tracking-tight text-[#111827]">
-                Floor Master App
+                Karigar App
               </h2>
               <p className="mt-2.5 text-base leading-relaxed text-[#374151]">
                 Report machine jams, send stained fabric photos, or tap a quick
@@ -163,7 +163,7 @@ export function DemoRoleChooser() {
                 href="/floor"
                 className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#111827] px-5 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#1F2937]"
               >
-                <span>Open Floor App</span>
+                <span>Open Karigar App</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>

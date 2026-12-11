@@ -42,10 +42,10 @@ function buildCompactConfirmation(
   }
 
   const tail = sentToApprovals
-    ? "Sent to Owner Approvals"
+    ? "Sent to Management Approvals"
     : event.goodQty > 0 && (event.workerName || event.submittedBy)
       ? `Credited ${event.workerName ?? event.submittedBy}'s wage`
-      : "Synced to Owner Board";
+      : "Synced to Management Board";
 
   return `${lead} · ${tail}`;
 }
@@ -69,7 +69,7 @@ export function FloorEventBubble({
   const primaryMessage =
     event.rawText?.trim() ||
     event.transcript?.trim() ||
-    "Voice / media floor report logged.";
+    "Voice / media karigar report logged.";
   const showSeparateTranscript = Boolean(
     event.transcript &&
       event.rawText &&
@@ -141,7 +141,7 @@ export function FloorEventBubble({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={previewUrl}
-                alt={`Defect photo for ${event.orderCode ?? "floor report"}`}
+                alt={`Defect photo for ${event.orderCode ?? "karigar report"}`}
                 className="h-36 w-full max-w-[260px] object-cover transition-transform duration-200 group-hover:scale-[1.02]"
               />
               {defect?.defectType && (
@@ -174,7 +174,7 @@ export function FloorEventBubble({
           href="/owner"
           className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#065F46] hover:text-[#047857]"
         >
-          <span>Owner</span>
+          <span>Management</span>
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>

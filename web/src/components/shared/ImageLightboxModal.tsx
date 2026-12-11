@@ -49,7 +49,7 @@ export function ImageLightboxModal({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={imageUrl}
-          alt={caption || "Floor defect inspection preview"}
+          alt={caption || "Karigar defect inspection preview"}
           className="max-h-[78vh] w-full rounded-xl bg-black/40 object-contain"
         />
 

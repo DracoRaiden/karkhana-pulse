@@ -77,11 +77,11 @@ export function PaySlipModal({
           ]
         : []),
       ...(approvedDeductionPkr > 0
-        ? [`• Owner-Approved Deduction: *-${formatPkr(approvedDeductionPkr)}*`]
+        ? [`• Management-Approved Deduction: *-${formatPkr(approvedDeductionPkr)}*`]
         : []),
       ...(worker.pendingReworkHoldPkr > 0
         ? [
-            `• Rework Review Hold: *${formatPkr(worker.pendingReworkHoldPkr)}* _(Pending Owner Review — Aap ki mazdoori se kata nahi gaya)_`,
+            `• Rework Review Hold: *${formatPkr(worker.pendingReworkHoldPkr)}* _(Pending Management Review — Aap ki mazdoori se kata nahi gaya)_`,
           ]
         : [`• Rework Review Hold: *PKR 0* _(Koi katoti nahi)_`]),
       "────────────────────",
@@ -104,7 +104,7 @@ export function PaySlipModal({
           ]
         : []),
       ...(approvedDeductionPkr > 0
-        ? [`• Owner-Approved Deduction: *-${formatPkr(approvedDeductionPkr)}*`]
+        ? [`• Management-Approved Deduction: *-${formatPkr(approvedDeductionPkr)}*`]
         : []),
       ...(worker.pendingReworkHoldPkr > 0
         ? [
@@ -298,7 +298,7 @@ export function PaySlipModal({
 
                 {slipData.approvedDeductionPkr > 0 && (
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-[#BE123C]">Owner-Approved Deduction</dt>
+                    <dt className="text-[#BE123C]">Management-Approved Deduction</dt>
                     <dd className="font-mono font-semibold text-[#BE123C] tabular-nums">
                       -{formatPkr(slipData.approvedDeductionPkr)}
                     </dd>

@@ -66,7 +66,7 @@ export function ValueKpiStrip({ state, loading }: ValueKpiStripProps) {
           <AnimatedNumber value={pkrSaved} format={formatPkr} />
         </p>
         <p className="mt-1 text-sm text-[#4B5563]">
-          Saved via owner approvals
+          Saved via management approvals
         </p>
       </div>
 
