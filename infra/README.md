@@ -1,16 +1,64 @@
 # AWS Infrastructure (`/infra`) — Partner A Ownership
 
-This directory is owned by **Partner A (AWS Specialist)** for the **AWSome Build Hackathon 1.0** deployment stack:
+This directory owns the **AWS CDK (Python)** serverless cloud stack for **Karkhana Pulse** (**AWSome Build Hackathon 1.0**):
 
-- **IaC:** AWS SAM or AWS CDK
-- **Storage & State:** Amazon S3 (pre-signed media uploads) + Amazon DynamoDB (with Streams enabled)
-- **API & Realtime:** Amazon API Gateway (HTTP API + WebSocket API `WSS /live`)
-- **HITL Orchestration:** AWS Step Functions Standard Workflow (`waitForTaskToken`)
-- **AI Services & IAM:** Amazon Bedrock (`us.amazon.nova-2-lite-v1:0`) + Amazon Transcribe (`ur-PK`)
-- **Frontend Hosting:** AWS Amplify (building from `/web`)
+- **Target AWS Region:** `ap-southeast-2` (Sydney — locked per AWS Organization SCP `p-9o3tvxdp`)
+- **IaC:** AWS CDK v2 in Python (`infra/app.py`, `infra/stacks/karkhana_core_stack.py`)
+- **Storage & State:** Amazon S3 (`karkhana-pulse-media-dev-<account>`, pre-signed `PUT` + browser CORS) + 5 On-Demand DynamoDB tables (`NEW_AND_OLD_IMAGES` Streams enabled on the 4 domain tables)
+- **API & Realtime:** Amazon API Gateway HTTP API (`POST /api/upload-url`, `GET /api/health`) + WebSocket API (`WSS /live`) + DynamoDB Stream Broadcaster Lambda (strictly strips `taskToken`)
+- **HITL Orchestration:** AWS Step Functions Standard Workflow (`karkhana-hitl-dev`, `.waitForTaskToken`)
+- **AI Models (Amazon Bedrock):**
+  - Text, Reasoning & Multimodal Vision: `global.amazon.nova-2-lite-v1:0`
+  - Synchronous Multilingual Speech-to-Text (`<1.5s`): `mistral.voxtral-small-24b-2507` via Bedrock `converse` API (replaces SCP-restricted Amazon Transcribe Batch)
+- **Partner B Dev Access:** Scoped least-privilege IAM user `karkhana-partner-b-dev`
 
-## Contract Reference (Start Here)
+## Drive E: Environment Rule (Zero Writes to Drive C:)
 
-All API endpoints, `camelCase` JSON payloads, DynamoDB table/key schemas, and Step Functions input/output contracts are locked in:
+Always activate the E-drive toolchain wrapper first in any new PowerShell session:
 
-👉 **[`../contracts/API_CONTRACT.md`](../contracts/API_CONTRACT.md)**
+```powershell
+. .\infra\scripts\use_e_drive.ps1
+```
+
+## Deploy & Verification Commands
+
+```powershell
+# Phase 0: Verify STS, Nova 2 Lite (Text + Vision), and Bedrock Voxtral Speech
+python infra\scripts\phase0_smoke_test.py
+
+# Phase 1: Synthesize, bootstrap (first time only), and deploy Core Stack
+Push-Location infra
+cdk synth
+cdk bootstrap aws://589269987623/ap-southeast-2
+cdk deploy KarkhanaPulseCore-dev --require-approval never
+Pop-Location
+
+# Phase 1 Live End-to-End Verification (S3 CORS PUT + Live WebSocket + Step Functions HITL)
+python infra\scripts\phase1_verify.py
+
+# Phase 2 Live Multimodal AI Verification (.webm Opus STT + Defect Vision + WhatsApp/Parchi Bootstrap)
+python infra\scripts\phase2_verify.py
+```
+
+## Phase 2 Multimodal AWS AI Endpoints & Python SDK (`infra/aws_ai/`)
+
+Deployed on `karkhana-multimodal-ai-dev` (with `karkhana-ffmpeg-dev` static Linux `x86_64` `ffmpeg` layer for automatic `.webm` Opus → `16 kHz .wav` transcoding):
+
+- `POST /api/ai/transcribe` → `{ "audioS3Key": "uploads/audio/..." }` (accepts `.webm`, `.ogg`, `.m4a`, `.wav`, `.mp3`)
+- `POST /api/ai/inspect-defect` → `{ "imageS3Key": "uploads/image/...", "contextText": "..." }` → `DefectAssessment`
+- `POST /api/ai/parse-floor-event` → `FloorEventRequest` → `FloorEventParsed`
+- `POST /api/ai/extract-bootstrap` → `{ "chatText": "..." }` or `{ "imageS3Key": "..." }` → `{ "orders", "workers", "stock" }`
+
+Or import directly in Python:
+```python
+from infra.aws_ai import (
+    transcribe_s3_audio,
+    inspect_s3_defect_image,
+    parse_multimodal_floor_event,
+    extract_workshop_bootstrap,
+)
+```
+
+## Contract Reference
+
+All HTTP/WebSocket endpoints, `camelCase` JSON payloads, DynamoDB table/key schemas, and Step Functions input/callback contracts are locked in [`../contracts/API_CONTRACT.md`](../contracts/API_CONTRACT.md).

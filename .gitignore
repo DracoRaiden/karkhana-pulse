@@ -35,8 +35,9 @@ infra/.aws-sam/
 infra/cdk.out/
 infra/samconfig.toml
 
-# Local runtime state / uploads
+# Local runtime state / uploads / E-drive local toolchain
 .local_state/
+.tools/
 tmp/
 
 # OS & Editors
