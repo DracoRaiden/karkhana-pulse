@@ -88,9 +88,9 @@ def _classify_delta(
 
     if table_name == WORKERS_STOCK_TABLE_NAME:
         entity_type = str(new_item.get("entityType", "")).upper()
-        if entity_type == "WORKER":
+        if entity_type in {"WORKER", "ATTENDANCE", "ADVANCE"}:
             return ("WAGE_UPDATED", new_item)
-        if entity_type == "STOCK":
+        if entity_type in {"STOCK", "PRICE_ALERT"}:
             return ("STOCK_UPDATED", new_item)
         if entity_type == "META" and new_item.get("lastEvent") == "WORKSHOP_RESET":
             return ("WORKSHOP_RESET", new_item)

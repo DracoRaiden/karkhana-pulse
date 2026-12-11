@@ -14,9 +14,10 @@ from __future__ import annotations
 import json
 import logging
 import re
+from datetime import datetime, timedelta
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 from agents.app.config import Settings, settings as default_settings
 from agents.app.services.bedrock_client import BedrockClient, BedrockExtractionError
@@ -27,6 +28,7 @@ from agents.app.services.fallback_parser import (
 from agents.app.services.media_loader import MediaLoader, detect_image_format
 from agents.app.services.state_repo import (
     DEFAULT_WORKSHOP_NAME,
+    PKT,
     compute_pkr_at_risk,
     now_pkt_iso,
 )
@@ -55,28 +57,111 @@ CRITICAL RULES:
    - stage/station: "CUTTING" | "STITCHING" | "QC" | "DISPATCH"
    - order status: "ON_TRACK" | "AT_RISK" | "DELAYED" | "COMPLETED"
 3. Use canonical IDs where present (ORD-401..ORD-406, W-01..W-08, MAT-01..MAT-05), or generate clean sequential IDs if bootstrapping a new workshop.
-4. Preserve exact quantities, deadlines (ISO-8601 +05:00 when inferable), piece rates, overtime hourly rates, late penalties, and stock reorder thresholds mentioned in the source.
-5. Never invent real personal phone numbers; use synthetic test numbers matching "+92-300-0000XXX"."""
+4. Preserve exact quantities, deadlines (ISO-8601 +05:00 computed relative to CURRENT_DATETIME_PKT when a note says "Due in 3 days", "tomorrow", "kal", or "in 48 hours"), piece rates, overtime hourly rates, late penalties ("Late Penalty", "Penalty", "Jurmana"), unit prices, and stock reorder thresholds mentioned in the source.
+5. Strip currency labels ("Rs", "PKR") and commas ("16,000" -> 16000) when outputting numeric fields. If both Total Price and Quantity are given without Unit Price, compute unit_price_pkr = round(total_price / quantity).
+6. For relative deadlines (e.g. "Due in 3 days"), ALWAYS populate `due_in_days` (e.g. 3) AND compute `deadline_iso` from CURRENT_DATETIME_PKT.
+7. Never invent real personal phone numbers; use synthetic test numbers matching "+92-300-0000XXX"."""
+
+
+def _coerce_pkr_int(value: Any, default: int = 0) -> int:
+    if value is None or isinstance(value, bool):
+        return default
+    if isinstance(value, (int, float)):
+        return max(0, int(round(value)))
+    cleaned = re.sub(r"[^0-9.\-]+", "", str(value).replace(",", ""))
+    if not cleaned:
+        return default
+    try:
+        return max(0, int(round(float(cleaned))))
+    except ValueError:
+        return default
+
+
+def _coerce_opt_float(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    cleaned = re.sub(r"[^0-9.\-]+", "", str(value).replace(",", ""))
+    if not cleaned:
+        return None
+    try:
+        return float(cleaned)
+    except ValueError:
+        return None
 
 
 class _LlmOrderDraft(BaseModel):
-    model_config = ConfigDict(extra="ignore", use_enum_values=True)
+    model_config = ConfigDict(extra="ignore", use_enum_values=True, populate_by_name=True)
 
-    order_id: str | None = None
-    order_code: str
-    client_name: str = "Export Client (Synthetic)"
-    product_name: str = "Garment Batch"
-    total_qty: int = Field(default=100, ge=1)
-    completed_qty: int = Field(default=0, ge=0)
-    defect_qty: int = Field(default=0, ge=0)
-    current_stage: ProductionStage = ProductionStage.STITCHING
+    order_id: str | None = Field(default=None, validation_alias=AliasChoices("order_id", "orderId"))
+    order_code: str = Field(default="ORD-401", validation_alias=AliasChoices("order_code", "orderCode"))
+    client_name: str = Field(
+        default="Export Client (Synthetic)",
+        validation_alias=AliasChoices("client_name", "clientName"),
+    )
+    product_name: str = Field(
+        default="Garment Batch",
+        validation_alias=AliasChoices("product_name", "productName"),
+    )
+    total_qty: int = Field(default=100, ge=1, validation_alias=AliasChoices("total_qty", "totalQty"))
+    completed_qty: int = Field(
+        default=0, ge=0, validation_alias=AliasChoices("completed_qty", "completedQty")
+    )
+    defect_qty: int = Field(default=0, ge=0, validation_alias=AliasChoices("defect_qty", "defectQty"))
+    current_stage: ProductionStage = Field(
+        default=ProductionStage.STITCHING,
+        validation_alias=AliasChoices("current_stage", "currentStage"),
+    )
     status: OrderStatus = OrderStatus.ON_TRACK
-    deadline_iso: str = "2026-12-19T18:00:00+05:00"
-    late_penalty_pkr: int = Field(default=0, ge=0)
-    unit_price_pkr: int = Field(default=1000, ge=0)
-    assigned_worker_ids: list[str] = Field(default_factory=list)
-    estimated_hours_remaining: float = Field(default=8.0, ge=0.0)
+    deadline_iso: str = Field(
+        default="",
+        validation_alias=AliasChoices("deadline_iso", "deadlineIso"),
+    )
+    due_in_days: float | None = Field(
+        default=None,
+        validation_alias=AliasChoices("due_in_days", "dueInDays"),
+    )
+    due_in_hours: float | None = Field(
+        default=None,
+        validation_alias=AliasChoices("due_in_hours", "dueInHours"),
+    )
+    late_penalty_pkr: int = Field(
+        default=0,
+        ge=0,
+        validation_alias=AliasChoices("late_penalty_pkr", "latePenaltyPkr", "late_penalty", "penalty"),
+    )
+    unit_price_pkr: int = Field(
+        default=1000,
+        ge=0,
+        validation_alias=AliasChoices("unit_price_pkr", "unitPricePkr", "unit_price"),
+    )
+    assigned_worker_ids: list[str] = Field(
+        default_factory=list,
+        validation_alias=AliasChoices("assigned_worker_ids", "assignedWorkerIds"),
+    )
+    estimated_hours_remaining: float = Field(
+        default=8.0,
+        ge=0.0,
+        validation_alias=AliasChoices("estimated_hours_remaining", "estimatedHoursRemaining"),
+    )
     notes: str = ""
+
+    @field_validator("total_qty", mode="before")
+    @classmethod
+    def _parse_total_qty(cls, v: Any) -> int:
+        return max(1, _coerce_pkr_int(v, default=100))
+
+    @field_validator("completed_qty", "defect_qty", "late_penalty_pkr", "unit_price_pkr", mode="before")
+    @classmethod
+    def _parse_non_neg_ints(cls, v: Any) -> int:
+        return _coerce_pkr_int(v, default=0)
+
+    @field_validator("due_in_days", "due_in_hours", mode="before")
+    @classmethod
+    def _parse_relative_due(cls, v: Any) -> float | None:
+        val = _coerce_opt_float(v)
+        return val if (val is not None and val >= 0) else None
 
 
 class _LlmWorkerDraft(BaseModel):
@@ -164,6 +249,23 @@ def _sanitize_bootstrap_snapshot(
             code = f"ORD-{digits}" if digits else f"ORD-{401 + idx}"
         oid = (o.order_id or "").strip() or f"order-{code.split('-')[-1].lower()}"
         completed = min(o.completed_qty, o.total_qty)
+
+        now_pkt = datetime.now(PKT).replace(microsecond=0)
+        resolved_deadline = (o.deadline_iso or "").strip()
+        if o.due_in_days is not None or o.due_in_hours is not None:
+            delta = timedelta(days=o.due_in_days or 0.0, hours=o.due_in_hours or 0.0)
+            resolved_deadline = (now_pkt + delta).isoformat()
+        elif not resolved_deadline:
+            resolved_deadline = (now_pkt + timedelta(days=3)).isoformat()
+        else:
+            # Guard against stale training-cutoff year hallucinations (e.g. 2024)
+            try:
+                parsed_dt = datetime.fromisoformat(resolved_deadline.replace("Z", "+00:00"))
+                if parsed_dt.year < now_pkt.year:
+                    resolved_deadline = (now_pkt + timedelta(days=3)).isoformat()
+            except ValueError:
+                resolved_deadline = (now_pkt + timedelta(days=3)).isoformat()
+
         orders.append(
             Order(
                 order_id=oid,
@@ -175,7 +277,7 @@ def _sanitize_bootstrap_snapshot(
                 defect_qty=o.defect_qty,
                 current_stage=ProductionStage(str(o.current_stage)),
                 status=OrderStatus(str(o.status)),
-                deadline_iso=o.deadline_iso.strip() or "2026-12-19T18:00:00+05:00",
+                deadline_iso=resolved_deadline,
                 late_penalty_pkr=o.late_penalty_pkr,
                 unit_price_pkr=o.unit_price_pkr,
                 assigned_worker_ids=list(o.assigned_worker_ids),
@@ -285,12 +387,17 @@ class BedrockBootstrapParser(BootstrapParser):
         if image_bytes:
             source_sections.append(
                 "HANDWRITTEN REGISTER (PARCHI) IMAGE ATTACHED: "
-                "Read all order codes, client names, products, quantities, deadlines, "
-                "penalties, workers, and raw material stock from the image."
+                "Read EVERY line carefully including cursive handwriting for product name, "
+                "order code, client name, quantity, Total Price, Unit Price, relative due date "
+                "(e.g. 'Due in 3 days' -> set due_in_days=3 and compute deadline_iso from "
+                "CURRENT_DATETIME_PKT), Late Penalty / Penalty / Jurmana (e.g. 'Late Penalty 16,000' "
+                "-> late_penalty_pkr=16000), workers, and raw material stock."
             )
 
+        current_pkt = now_pkt_iso()
         user_prompt = (
-            "\n\n".join(source_sections)
+            f"CURRENT_DATETIME_PKT: {current_pkt}\n\n"
+            + "\n\n".join(source_sections)
             + "\n\nExtract the complete Day-0 workshop state and return ONLY valid JSON "
             f"matching this schema:\n{schema_json}"
         )

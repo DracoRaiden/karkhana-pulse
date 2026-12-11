@@ -57,6 +57,8 @@ export function PaySlipModal({
   const slipData = useMemo(() => {
     if (!worker) return null;
     const basePiecePay = worker.piecesCompletedToday * worker.pieceRatePkr;
+    const cashAdvancesPkr = worker.cashAdvancesPkr ?? 0;
+    const netPayablePkr = Math.max(0, worker.accruedWagePkr - cashAdvancesPkr);
     const diff = worker.accruedWagePkr - basePiecePay;
     const overtimeBonusPkr = diff > 0 ? diff : 0;
     const approvedDeductionPkr = diff < 0 ? Math.abs(diff) : 0;
@@ -71,13 +73,21 @@ export function PaySlipModal({
       `*Contact:* ${worker.phoneSynthetic}`,
       "────────────────────",
       `• Mukammal Pieces: *${worker.piecesCompletedToday} pcs × ${formatPkr(worker.pieceRatePkr)}* = ${formatPkr(basePiecePay)}`,
+      ...((worker.hoursWorkedToday ?? 0) > 0
+        ? [
+            `• Verified Selfie Shift: *${worker.hoursWorkedToday}h* (${worker.overtimeHoursToday ?? 0}h OT) = ${formatPkr(worker.shiftWagePkr ?? 0)}`,
+          ]
+        : []),
       ...(overtimeBonusPkr > 0
         ? [
-            `• Approved Overtime / Bonus: *+${formatPkr(overtimeBonusPkr)}* (Rate ${formatPkr(worker.overtimeHourlyPkr)}/hr)`,
+            `• Approved Overtime / Shift Wages: *+${formatPkr(overtimeBonusPkr)}* (Rate ${formatPkr(worker.overtimeHourlyPkr)}/hr)`,
           ]
         : []),
       ...(approvedDeductionPkr > 0
         ? [`• Management-Approved Deduction: *-${formatPkr(approvedDeductionPkr)}*`]
+        : []),
+      ...(cashAdvancesPkr > 0
+        ? [`• Cash Advance Deducted (Peshgi): *-${formatPkr(cashAdvancesPkr)}*`]
         : []),
       ...(worker.pendingReworkHoldPkr > 0
         ? [
@@ -85,7 +95,7 @@ export function PaySlipModal({
           ]
         : [`• Rework Review Hold: *PKR 0* _(Koi katoti nahi)_`]),
       "────────────────────",
-      `*Aaj ki Kul Mazdoori (Net Payable): ${formatPkr(worker.accruedWagePkr)}*`,
+      `*Aaj ki Kul Mazdoori (Net Payable): ${formatPkr(netPayablePkr)}*`,
       "_Generated via Karkhana Pulse Digital Twin_",
     ].join("\n");
 
@@ -98,13 +108,21 @@ export function PaySlipModal({
       `*Phone:* ${worker.phoneSynthetic}`,
       "────────────────────",
       `• Completed Pieces: *${worker.piecesCompletedToday} pcs × ${formatPkr(worker.pieceRatePkr)}* = ${formatPkr(basePiecePay)}`,
+      ...((worker.hoursWorkedToday ?? 0) > 0
+        ? [
+            `• Verified Selfie Shift: *${worker.hoursWorkedToday}h* (${worker.overtimeHoursToday ?? 0}h OT) = ${formatPkr(worker.shiftWagePkr ?? 0)}`,
+          ]
+        : []),
       ...(overtimeBonusPkr > 0
         ? [
-            `• Approved Overtime / Bonus: *+${formatPkr(overtimeBonusPkr)}* (${formatPkr(worker.overtimeHourlyPkr)}/hr)`,
+            `• Approved Overtime / Shift Wages: *+${formatPkr(overtimeBonusPkr)}* (${formatPkr(worker.overtimeHourlyPkr)}/hr)`,
           ]
         : []),
       ...(approvedDeductionPkr > 0
         ? [`• Management-Approved Deduction: *-${formatPkr(approvedDeductionPkr)}*`]
+        : []),
+      ...(cashAdvancesPkr > 0
+        ? [`• Cash Advance Deducted: *-${formatPkr(cashAdvancesPkr)}*`]
         : []),
       ...(worker.pendingReworkHoldPkr > 0
         ? [
@@ -112,7 +130,7 @@ export function PaySlipModal({
           ]
         : [`• Rework Hold: *PKR 0* _(No pending holds)_`]),
       "────────────────────",
-      `*Net Payable Today: ${formatPkr(worker.accruedWagePkr)}*`,
+      `*Net Payable Today: ${formatPkr(netPayablePkr)}*`,
       "_Generated via Karkhana Pulse Digital Twin_",
     ].join("\n");
 

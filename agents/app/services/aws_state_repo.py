@@ -35,10 +35,13 @@ from agents.app.services.state_repo import (
 from contracts.schemas import (
     ApprovalCard,
     ApprovalStatus,
+    AttendanceLog,
+    CashAdvanceRecord,
     FloorEventParsed,
     InternalApprovalRecord,
     MaterialStock,
     Order,
+    PriceCreepAlert,
     Worker,
     WorkshopStateSnapshot,
 )
@@ -219,6 +222,39 @@ class DynamoDbWorkshopStateRepo(WorkshopStateRepo):
         stock_items.sort(key=lambda s: s.sku)
         return stock_items
 
+    def _list_price_creep_alerts(self) -> list[PriceCreepAlert]:
+        raw_items = self._query_partition(self._workers_stock_table, "entityType", "PRICE_ALERT")
+        alerts: list[PriceCreepAlert] = []
+        for raw in raw_items:
+            cleaned = from_ddb_item(raw)
+            cleaned.pop("entityType", None)
+            cleaned.pop("entityId", None)
+            alerts.append(PriceCreepAlert.model_validate(cleaned))
+        alerts.sort(key=lambda a: a.created_at, reverse=True)
+        return alerts
+
+    def _list_attendance_logs(self) -> list[AttendanceLog]:
+        raw_items = self._query_partition(self._workers_stock_table, "entityType", "ATTENDANCE")
+        logs: list[AttendanceLog] = []
+        for raw in raw_items:
+            cleaned = from_ddb_item(raw)
+            cleaned.pop("entityType", None)
+            cleaned.pop("entityId", None)
+            logs.append(AttendanceLog.model_validate(cleaned))
+        logs.sort(key=lambda l: l.timestamp, reverse=True)
+        return logs
+
+    def _list_cash_advances(self) -> list[CashAdvanceRecord]:
+        raw_items = self._query_partition(self._workers_stock_table, "entityType", "ADVANCE")
+        advances: list[CashAdvanceRecord] = []
+        for raw in raw_items:
+            cleaned = from_ddb_item(raw)
+            cleaned.pop("entityType", None)
+            cleaned.pop("entityId", None)
+            advances.append(CashAdvanceRecord.model_validate(cleaned))
+        advances.sort(key=lambda a: a.created_at, reverse=True)
+        return advances
+
     def _list_floor_events(self) -> list[FloorEventParsed]:
         raw_items = self._query_partition(
             self._floor_events_table, "workshopId", self._workshop_id
@@ -263,6 +299,9 @@ class DynamoDbWorkshopStateRepo(WorkshopStateRepo):
         workers = self._list_workers()
         stock = self._list_stock()
         floor_events = self._list_floor_events()
+        price_creep_alerts = self._list_price_creep_alerts()
+        attendance_logs = self._list_attendance_logs()
+        cash_advances = self._list_cash_advances()
         meta = self._get_meta()
 
         pending_approvals: list[ApprovalCard] = []
@@ -285,6 +324,9 @@ class DynamoDbWorkshopStateRepo(WorkshopStateRepo):
             pending_approvals=pending_approvals,
             resolved_approvals=resolved_approvals,
             floor_events=floor_events,
+            price_creep_alerts=price_creep_alerts,
+            attendance_logs=attendance_logs,
+            cash_advances=cash_advances,
             pkr_saved_today=int(meta.get("pkrSavedToday", 0)),
             pkr_at_risk=pkr_at_risk,
             last_updated=str(meta.get("lastUpdated") or now_pkt_iso()),
@@ -339,6 +381,24 @@ class DynamoDbWorkshopStateRepo(WorkshopStateRepo):
             payload["entityType"] = "STOCK"
             payload["entityId"] = item.sku
             self._workers_stock_table.put_item(Item=to_ddb_item(payload))
+
+        # 2B. Reconcile PriceCreepAlerts, AttendanceLogs, and CashAdvances
+        for etype, records, id_attr in (
+            ("PRICE_ALERT", snapshot.price_creep_alerts, "alert_id"),
+            ("ATTENDANCE", snapshot.attendance_logs, "log_id"),
+            ("ADVANCE", snapshot.cash_advances, "advance_id"),
+        ):
+            existing_rows = self._query_partition(self._workers_stock_table, "entityType", etype)
+            target_ids = {getattr(rec, id_attr) for rec in records}
+            stale_rows = [r for r in existing_rows if r.get("entityId") not in target_ids]
+            self._clear_table_items(
+                self._workers_stock_table, stale_rows, ("entityType", "entityId")
+            )
+            for rec in records:
+                payload = rec.model_dump(by_alias=True, mode="json")
+                payload["entityType"] = etype
+                payload["entityId"] = getattr(rec, id_attr)
+                self._workers_stock_table.put_item(Item=to_ddb_item(payload))
 
         # 3. Reconcile FloorEvents partition
         existing_events = self._query_partition(

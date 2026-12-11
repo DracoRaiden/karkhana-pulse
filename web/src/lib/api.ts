@@ -6,10 +6,18 @@
 import type {
   ApprovalDecisionRequest,
   ApprovalDecisionResponse,
+  AttendanceClockRequest,
+  AttendanceClockResponse,
+  AttendanceEnrollRequest,
+  AttendanceEnrollResponse,
   BootstrapRequest,
   BootstrapResponse,
+  CashAdvanceRequest,
+  CashAdvanceResponse,
   FloorEventRequest,
   FloorEventResponse,
+  SupplierBillRequest,
+  SupplierBillResponse,
   UploadUrlRequest,
   UploadUrlResponse,
   WorkshopStateSnapshot,
@@ -174,5 +182,41 @@ export function bootstrapWorkshop(
 export function resetDemoWorkshop(): Promise<WorkshopStateSnapshot> {
   return requestJson<WorkshopStateSnapshot>("/api/reset-demo", {
     method: "POST",
+  });
+}
+
+export function submitSupplierBill(
+  req: SupplierBillRequest,
+): Promise<SupplierBillResponse> {
+  return requestJson<SupplierBillResponse>("/api/supplier-bill", {
+    method: "POST",
+    body: JSON.stringify(req),
+  });
+}
+
+export function enrollAttendanceFace(
+  req: AttendanceEnrollRequest,
+): Promise<AttendanceEnrollResponse> {
+  return requestJson<AttendanceEnrollResponse>("/api/attendance/enroll", {
+    method: "POST",
+    body: JSON.stringify(req),
+  });
+}
+
+export function clockAttendanceSelfie(
+  req: AttendanceClockRequest,
+): Promise<AttendanceClockResponse> {
+  return requestJson<AttendanceClockResponse>("/api/attendance/clock", {
+    method: "POST",
+    body: JSON.stringify(req),
+  });
+}
+
+export function submitCashAdvance(
+  req: CashAdvanceRequest,
+): Promise<CashAdvanceResponse> {
+  return requestJson<CashAdvanceResponse>("/api/payroll/advance", {
+    method: "POST",
+    body: JSON.stringify(req),
   });
 }
