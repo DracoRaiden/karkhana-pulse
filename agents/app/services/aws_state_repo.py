@@ -37,8 +37,10 @@ from contracts.schemas import (
     ApprovalStatus,
     AttendanceLog,
     CashAdvanceRecord,
+    ClientReceivable,
     FloorEventParsed,
     InternalApprovalRecord,
+    LedgerEntry,
     MaterialStock,
     Order,
     PriceCreepAlert,
@@ -255,6 +257,28 @@ class DynamoDbWorkshopStateRepo(WorkshopStateRepo):
         advances.sort(key=lambda a: a.created_at, reverse=True)
         return advances
 
+    def _list_ledger_entries(self) -> list[LedgerEntry]:
+        raw_items = self._query_partition(self._workers_stock_table, "entityType", "LEDGER")
+        entries: list[LedgerEntry] = []
+        for raw in raw_items:
+            cleaned = from_ddb_item(raw)
+            cleaned.pop("entityType", None)
+            cleaned.pop("entityId", None)
+            entries.append(LedgerEntry.model_validate(cleaned))
+        entries.sort(key=lambda e: e.created_at, reverse=True)
+        return entries
+
+    def _list_client_receivables(self) -> list[ClientReceivable]:
+        raw_items = self._query_partition(self._workers_stock_table, "entityType", "RECEIVABLE")
+        clients: list[ClientReceivable] = []
+        for raw in raw_items:
+            cleaned = from_ddb_item(raw)
+            cleaned.pop("entityType", None)
+            cleaned.pop("entityId", None)
+            clients.append(ClientReceivable.model_validate(cleaned))
+        clients.sort(key=lambda c: c.balance_due_pkr, reverse=True)
+        return clients
+
     def _list_floor_events(self) -> list[FloorEventParsed]:
         raw_items = self._query_partition(
             self._floor_events_table, "workshopId", self._workshop_id
@@ -302,6 +326,8 @@ class DynamoDbWorkshopStateRepo(WorkshopStateRepo):
         price_creep_alerts = self._list_price_creep_alerts()
         attendance_logs = self._list_attendance_logs()
         cash_advances = self._list_cash_advances()
+        ledger_entries = self._list_ledger_entries()
+        client_receivables = self._list_client_receivables()
         meta = self._get_meta()
 
         pending_approvals: list[ApprovalCard] = []
@@ -327,6 +353,8 @@ class DynamoDbWorkshopStateRepo(WorkshopStateRepo):
             price_creep_alerts=price_creep_alerts,
             attendance_logs=attendance_logs,
             cash_advances=cash_advances,
+            ledger_entries=ledger_entries,
+            client_receivables=client_receivables,
             pkr_saved_today=int(meta.get("pkrSavedToday", 0)),
             pkr_at_risk=pkr_at_risk,
             last_updated=str(meta.get("lastUpdated") or now_pkt_iso()),
@@ -382,11 +410,13 @@ class DynamoDbWorkshopStateRepo(WorkshopStateRepo):
             payload["entityId"] = item.sku
             self._workers_stock_table.put_item(Item=to_ddb_item(payload))
 
-        # 2B. Reconcile PriceCreepAlerts, AttendanceLogs, and CashAdvances
+        # 2B. Reconcile PriceCreepAlerts, AttendanceLogs, CashAdvances, Ledger & Receivables
         for etype, records, id_attr in (
             ("PRICE_ALERT", snapshot.price_creep_alerts, "alert_id"),
             ("ATTENDANCE", snapshot.attendance_logs, "log_id"),
             ("ADVANCE", snapshot.cash_advances, "advance_id"),
+            ("LEDGER", snapshot.ledger_entries, "entry_id"),
+            ("RECEIVABLE", snapshot.client_receivables, "client_id"),
         ):
             existing_rows = self._query_partition(self._workers_stock_table, "entityType", etype)
             target_ids = {getattr(rec, id_attr) for rec in records}

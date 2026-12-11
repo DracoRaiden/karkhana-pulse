@@ -105,10 +105,9 @@ def test_selfie_shift_clock_in_out_and_cash_advance(tmp_path: Path) -> None:
         assert adv_data["netPayablePkr"] == adv_data["worker"]["accruedWagePkr"] - 1500
 
 
-def test_new_employee_three_photo_permanent_enrollment():
+def test_new_employee_three_photo_permanent_enrollment(tmp_path: Path) -> None:
     """Verify new employee creation with 3 camera photos and metadata persistence."""
-    app = create_app()
-    with TestClient(app) as client:
+    with _make_client(tmp_path) as client:
         client.post("/api/reset-demo")
         enroll_resp = client.post(
             "/api/attendance/enroll",
@@ -137,3 +136,61 @@ def test_new_employee_three_photo_permanent_enrollment():
         assert len(worker["faceIds"]) == 3
         assert len(worker["enrolledPhotoS3Keys"]) == 3
         assert worker["enrolledAtIso"] is not None
+
+
+def test_daily_chat_copilot_qa_and_confirm_commit_flow(tmp_path: Path) -> None:
+    """Verify Q&A (net profit + who owes most) and Confirm-before-save credit sale + WhatsApp actions."""
+    with _make_client(tmp_path) as client:
+        client.post("/api/reset-demo")
+
+        # 1. Q&A: Who owes me the most?
+        qa1 = client.post("/api/daily-chat/parse", json={"text": "Who owes me the most?"})
+        assert qa1.status_code == 200, qa1.text
+        d1 = qa1.json()
+        assert d1["intent"] == "QA_ANSWER"
+        assert "Al-Rehman Exports" in d1["replyText"]
+        assert len(d1["whatsappActions"]) >= 1
+        assert d1["whatsappActions"][0]["actionType"] == "PAYMENT_REMINDER"
+
+        # 2. Q&A: True net profit today
+        qa2 = client.post("/api/daily-chat/parse", json={"text": "What is my true net profit today?"})
+        assert qa2.status_code == 200, qa2.text
+        d2 = qa2.json()
+        assert d2["intent"] == "QA_ANSWER"
+        assert "True Net Profit" in d2["replyText"]
+        assert d2["whatsappActions"][0]["actionType"] == "DAILY_SUMMARY"
+
+        # 3. Parse credit sale -> returns PROPOSAL without mutating DB yet
+        before_state = client.get("/api/state").json()
+        before_bal = next(c["balanceDuePkr"] for c in before_state["clientReceivables"] if c["clientName"] == "Al-Rehman Exports")
+        prop_resp = client.post(
+            "/api/daily-chat/parse",
+            json={"text": "Sold 40 polo shirts to Al-Rehman Exports on credit for 48,000"},
+        )
+        assert prop_resp.status_code == 200, prop_resp.text
+        prop_data = prop_resp.json()
+        assert prop_data["intent"] == "PROPOSAL"
+        assert prop_data["proposal"]["entryType"] == "CREDIT_SALE"
+        assert prop_data["proposal"]["amountPkr"] == 48000
+
+        mid_state = client.get("/api/state").json()
+        mid_bal = next(c["balanceDuePkr"] for c in mid_state["clientReceivables"] if c["clientName"] == "Al-Rehman Exports")
+        assert mid_bal == before_bal  # Zero corruption before Confirm!
+
+        # 4. Confirm & Commit -> updates receivable and returns WhatsApp invoice action
+        commit_resp = client.post(
+            "/api/daily-chat/commit",
+            json={
+                "entryType": "CREDIT_SALE",
+                "partyName": "Al-Rehman Exports",
+                "amountPkr": 48000,
+                "category": "Garment Credit Sale",
+                "itemSummary": "40 polo shirts on credit",
+            },
+        )
+        assert commit_resp.status_code == 200, commit_resp.text
+        cd = commit_resp.json()
+        assert cd["entry"]["amountPkr"] == 48000
+        assert any(a["actionType"] == "INVOICE" for a in cd["whatsappActions"])
+        after_bal = next(c["balanceDuePkr"] for c in cd["updatedState"]["clientReceivables"] if c["clientName"] == "Al-Rehman Exports")
+        assert after_bal == before_bal + 48000

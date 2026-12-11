@@ -215,6 +215,58 @@ class CashAdvanceRecord(CamelModel):
     created_at: str
 
 
+class LedgerEntry(CamelModel):
+    entry_id: str
+    entry_type: Literal[
+        "CREDIT_SALE", "CASH_SALE", "EXPENSE", "PAYMENT_RECEIVED", "WORKER_ADVANCE"
+    ]
+    party_name: str
+    amount_pkr: int = Field(gt=0)
+    category: str = "General"
+    item_summary: str = ""
+    order_code: str | None = None
+    worker_id: str | None = None
+    phone_synthetic: str | None = None
+    note: str = ""
+    created_at: str
+
+
+class ClientReceivable(CamelModel):
+    client_id: str
+    client_name: str
+    balance_due_pkr: int = Field(default=0, ge=0)
+    phone_synthetic: str = Field(pattern=SYNTHETIC_PHONE_PATTERN)
+    last_order_code: str | None = None
+    last_updated: str
+
+
+class WhatsAppActionPayload(CamelModel):
+    label: str
+    action_type: Literal[
+        "INVOICE", "PAYMENT_REMINDER", "PAY_SLIP", "SUPPLIER_PO", "DAILY_SUMMARY"
+    ]
+    recipient_name: str
+    phone_synthetic: str | None = None
+    message_text: str
+
+
+class DailyChatProposal(CamelModel):
+    proposal_id: str
+    entry_type: Literal[
+        "CREDIT_SALE", "CASH_SALE", "EXPENSE", "PAYMENT_RECEIVED", "WORKER_ADVANCE"
+    ]
+    party_name: str
+    amount_pkr: int = Field(gt=0)
+    category: str = "General"
+    item_summary: str = ""
+    order_code: str | None = None
+    worker_id: str | None = None
+    phone_synthetic: str | None = None
+    note: str = ""
+    summary_text: str = ""
+    impact_preview: str = ""
+
+
 class DefectAssessment(CamelModel):
     severity: DefectSeverity = DefectSeverity.NONE
     defect_qty: int = Field(default=0, ge=0)
@@ -325,6 +377,8 @@ class WorkshopStateSnapshot(CamelModel):
     price_creep_alerts: list[PriceCreepAlert] = Field(default_factory=list)
     attendance_logs: list[AttendanceLog] = Field(default_factory=list)
     cash_advances: list[CashAdvanceRecord] = Field(default_factory=list)
+    ledger_entries: list[LedgerEntry] = Field(default_factory=list)
+    client_receivables: list[ClientReceivable] = Field(default_factory=list)
     pkr_saved_today: int = Field(default=0, ge=0)
     pkr_at_risk: int = Field(default=0, ge=0)
     last_updated: str
@@ -390,6 +444,39 @@ class CashAdvanceResponse(CamelModel):
     advance: CashAdvanceRecord
     worker: Worker
     net_payable_pkr: int = Field(ge=0)
+    updated_state: WorkshopStateSnapshot
+
+
+class DailyChatParseRequest(CamelModel):
+    text: str
+
+
+class DailyChatParseResponse(CamelModel):
+    intent: Literal["PROPOSAL", "QA_ANSWER"]
+    reply_text: str
+    proposal: DailyChatProposal | None = None
+    whatsapp_actions: list[WhatsAppActionPayload] = Field(default_factory=list)
+    metrics: dict[str, Any] = Field(default_factory=dict)
+
+
+class DailyChatCommitRequest(CamelModel):
+    entry_type: Literal[
+        "CREDIT_SALE", "CASH_SALE", "EXPENSE", "PAYMENT_RECEIVED", "WORKER_ADVANCE"
+    ]
+    party_name: str
+    amount_pkr: int = Field(gt=0)
+    category: str = "General"
+    item_summary: str = ""
+    order_code: str | None = None
+    worker_id: str | None = None
+    phone_synthetic: str | None = None
+    note: str = ""
+
+
+class DailyChatCommitResponse(CamelModel):
+    entry: LedgerEntry
+    reply_text: str
+    whatsapp_actions: list[WhatsAppActionPayload] = Field(default_factory=list)
     updated_state: WorkshopStateSnapshot
 
 

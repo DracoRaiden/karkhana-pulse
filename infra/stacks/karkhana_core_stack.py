@@ -699,6 +699,8 @@ class KarkhanaCoreStack(Stack):
             ("/api/attendance/enroll", [apigwv2.HttpMethod.POST]),
             ("/api/attendance/clock", [apigwv2.HttpMethod.POST]),
             ("/api/payroll/advance", [apigwv2.HttpMethod.POST]),
+            ("/api/daily-chat/parse", [apigwv2.HttpMethod.POST]),
+            ("/api/daily-chat/commit", [apigwv2.HttpMethod.POST]),
         ]
         for route_path, route_methods in backend_routes:
             self.http_api.add_routes(

@@ -162,6 +162,64 @@ export interface CashAdvanceRecord {
   createdAt: string;
 }
 
+export type LedgerEntryType =
+  | "CREDIT_SALE"
+  | "CASH_SALE"
+  | "EXPENSE"
+  | "PAYMENT_RECEIVED"
+  | "WORKER_ADVANCE";
+
+export interface LedgerEntry {
+  entryId: string;
+  entryType: LedgerEntryType;
+  partyName: string;
+  amountPkr: number;
+  category: string;
+  itemSummary: string;
+  orderCode?: string | null;
+  workerId?: string | null;
+  phoneSynthetic?: string | null;
+  note: string;
+  createdAt: string;
+}
+
+export interface ClientReceivable {
+  clientId: string;
+  clientName: string;
+  balanceDuePkr: number;
+  phoneSynthetic: string;
+  lastOrderCode?: string | null;
+  lastUpdated: string;
+}
+
+export interface WhatsAppActionPayload {
+  label: string;
+  actionType:
+    | "INVOICE"
+    | "PAYMENT_REMINDER"
+    | "PAY_SLIP"
+    | "SUPPLIER_PO"
+    | "DAILY_SUMMARY";
+  recipientName: string;
+  phoneSynthetic?: string | null;
+  messageText: string;
+}
+
+export interface DailyChatProposal {
+  proposalId: string;
+  entryType: LedgerEntryType;
+  partyName: string;
+  amountPkr: number;
+  category: string;
+  itemSummary: string;
+  orderCode?: string | null;
+  workerId?: string | null;
+  phoneSynthetic?: string | null;
+  note: string;
+  summaryText: string;
+  impactPreview: string;
+}
+
 export interface DefectAssessment {
   severity: DefectSeverity;
   defectQty: number;
@@ -262,6 +320,8 @@ export interface WorkshopStateSnapshot {
   priceCreepAlerts?: PriceCreepAlert[];
   attendanceLogs?: AttendanceLog[];
   cashAdvances?: CashAdvanceRecord[];
+  ledgerEntries?: LedgerEntry[];
+  clientReceivables?: ClientReceivable[];
   pkrSavedToday: number;
   pkrAtRisk: number;
   lastUpdated: string;
@@ -327,6 +387,37 @@ export interface CashAdvanceResponse {
   advance: CashAdvanceRecord;
   worker: Worker;
   netPayablePkr: number;
+  updatedState: WorkshopStateSnapshot;
+}
+
+export interface DailyChatParseRequest {
+  text: string;
+}
+
+export interface DailyChatParseResponse {
+  intent: "PROPOSAL" | "QA_ANSWER";
+  replyText: string;
+  proposal?: DailyChatProposal | null;
+  whatsappActions: WhatsAppActionPayload[];
+  metrics: Record<string, unknown>;
+}
+
+export interface DailyChatCommitRequest {
+  entryType: LedgerEntryType;
+  partyName: string;
+  amountPkr: number;
+  category?: string;
+  itemSummary?: string;
+  orderCode?: string | null;
+  workerId?: string | null;
+  phoneSynthetic?: string | null;
+  note?: string;
+}
+
+export interface DailyChatCommitResponse {
+  entry: LedgerEntry;
+  replyText: string;
+  whatsappActions: WhatsAppActionPayload[];
   updatedState: WorkshopStateSnapshot;
 }
 

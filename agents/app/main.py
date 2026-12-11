@@ -33,6 +33,10 @@ from agents.app.services.aws_hitl_bridge import StepFunctionsHitlBridge
 from agents.app.services.aws_state_repo import DynamoDbWorkshopStateRepo
 from agents.app.services.bedrock_client import BedrockClient
 from agents.app.services.cash_advance_service import record_cash_advance
+from agents.app.services.daily_chat_service import (
+    commit_daily_chat_entry,
+    parse_daily_chat_message,
+)
 from agents.app.services.fallback_parser import (
     BootstrapParser,
     DeterministicLocalParser,
@@ -78,6 +82,10 @@ from contracts.schemas import (
     BootstrapResponse,
     CashAdvanceRequest,
     CashAdvanceResponse,
+    DailyChatCommitRequest,
+    DailyChatCommitResponse,
+    DailyChatParseRequest,
+    DailyChatParseResponse,
     FloorEventRequest,
     FloorEventResponse,
     SupplierBillRequest,
@@ -626,6 +634,50 @@ def create_app(
             advance=advance,
             worker=worker,
             net_payable_pkr=net_payable,
+            updated_state=updated_state,
+        )
+
+    # -----------------------------------------------------------------------
+    # 7E. Daily Chat Co-Pilot (Confirm / Edit / Cancel Ledger + Q&A + WhatsApp)
+    # -----------------------------------------------------------------------
+    @api.post(
+        "/api/daily-chat/parse",
+        response_model=DailyChatParseResponse,
+        response_model_by_alias=True,
+    )
+    async def daily_chat_parse(req: DailyChatParseRequest) -> DailyChatParseResponse:
+        snapshot = repo.get_snapshot()
+        try:
+            return parse_daily_chat_message(
+                text=req.text,
+                snapshot=snapshot,
+                app_settings=cfg,
+                bedrock_client=bedrock,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @api.post(
+        "/api/daily-chat/commit",
+        response_model=DailyChatCommitResponse,
+        response_model_by_alias=True,
+    )
+    async def daily_chat_commit(req: DailyChatCommitRequest) -> DailyChatCommitResponse:
+        snapshot = repo.get_snapshot()
+        try:
+            entry, reply_text, wa_actions = commit_daily_chat_entry(req, snapshot)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        updated_state = repo.save_snapshot(snapshot)
+        await ws_manager.broadcast(
+            WebSocketEventType.WAGE_UPDATED,
+            entry.model_dump(by_alias=True, mode="json"),
+        )
+        return DailyChatCommitResponse(
+            entry=entry,
+            reply_text=reply_text,
+            whatsapp_actions=wa_actions,
             updated_state=updated_state,
         )
 
