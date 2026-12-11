@@ -6,6 +6,7 @@ import { ProblemContextSection } from "@/components/landing/ProblemContextSectio
 import { InteractiveSandboxSection } from "@/components/landing/InteractiveSandboxSection";
 import { BeforeAfterSection } from "@/components/landing/BeforeAfterSection";
 import { InteractiveBentoSection } from "@/components/landing/InteractiveBentoSection";
+import { FaqSection } from "@/components/landing/FaqSection";
 import { LaunchCtaSection } from "@/components/landing/LaunchCtaSection";
 
 export default function LandingPage() {
@@ -19,6 +20,7 @@ export default function LandingPage() {
         <InteractiveSandboxSection />
         <BeforeAfterSection />
         <InteractiveBentoSection />
+        <FaqSection />
         <LaunchCtaSection />
       </div>
     </div>

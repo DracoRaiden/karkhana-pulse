@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { href: "#try-it", label: "Try It" },
   { href: "#before-after", label: "Before / After" },
   { href: "#features", label: "Features" },
+  { href: "#faq", label: "FAQ" },
 ] as const;
 
 export function LandingNav() {

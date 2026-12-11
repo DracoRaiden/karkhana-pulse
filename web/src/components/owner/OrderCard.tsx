@@ -33,7 +33,7 @@ const STATUS_META: Record<
     barClass: "bg-[#BE123C]",
   },
   COMPLETED: {
-    label: "Done",
+    label: "Completed",
     badgeClass: "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]",
     barClass: "bg-[#065F46]",
   },
@@ -62,12 +62,12 @@ export function OrderCard({
 
   const spotlightTint =
     order.status === "DELAYED"
-      ? "rgba(190, 18, 60, 0.07)"
+      ? "rgba(190, 18, 60, 0.06)"
       : order.status === "AT_RISK"
-        ? "rgba(180, 83, 9, 0.08)"
-        : "rgba(6, 95, 70, 0.07)";
+        ? "rgba(180, 83, 9, 0.07)"
+        : "rgba(6, 95, 70, 0.06)";
 
-  const surfaceSpotlight = useMotionTemplate`radial-gradient(280px circle at ${mouseX}px ${mouseY}px, ${spotlightTint}, transparent 72%)`;
+  const surfaceSpotlight = useMotionTemplate`radial-gradient(320px circle at ${mouseX}px ${mouseY}px, ${spotlightTint}, transparent 72%)`;
 
   const spotlightEnabled = isFinePointer && !prefersReducedMotion;
 
@@ -126,19 +126,22 @@ export function OrderCard({
       onPointerLeave={() => setHovered(false)}
       whileHover={
         isFinePointer && !prefersReducedMotion
-          ? { y: -4, transition: { type: "spring", stiffness: 360, damping: 24 } }
+          ? {
+              y: -2,
+              transition: { type: "spring", stiffness: 360, damping: 26 },
+            }
           : undefined
       }
-      whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
-      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-      className={`group relative block w-full overflow-hidden rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(17,24,39,0.05)] transition-[border-color,box-shadow] hover:border-[#065F46]/55 hover:shadow-[0_12px_26px_-10px_rgba(6,95,70,0.16),0_3px_8px_-3px_rgba(17,24,39,0.06)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#065F46] cursor-pointer sm:p-5 ${
+      whileTap={prefersReducedMotion ? undefined : { scale: 0.995 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      className={`group relative block w-full overflow-hidden rounded-2xl border p-5 text-left shadow-[0_1px_3px_rgba(17,24,39,0.05)] transition-[border-color,box-shadow] hover:border-[#065F46]/50 hover:shadow-[0_12px_26px_-12px_rgba(6,95,70,0.16),0_3px_8px_-3px_rgba(17,24,39,0.05)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#065F46] cursor-pointer sm:p-6 ${
         isRecentlyUpdated
-          ? "animate-live-ring border-[#065F46]"
+          ? "animate-live-ring border-[#065F46] bg-white"
           : isCutoffBreached
-            ? "animate-crimson-breathe border-[#FECDD3]"
+            ? "animate-crimson-breathe border-[#FECDD3] bg-[#FFFDFD] ring-1 ring-[#BE123C]/15"
             : isAtRisk
-              ? "border-[#FDE68A]"
-              : "border-[#E2DFD7]"
+              ? "border-[#FDE68A] bg-white"
+              : "border-[#E2DFD7] bg-white"
       }`}
     >
       {/* Subtle cursor-tracked spotlight wash on desktop */}
@@ -153,50 +156,58 @@ export function OrderCard({
         />
       )}
 
-      <div className="relative z-10">
-        {/* 1. Top Row: Order Code + Single Clear Status Pill */}
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-sm font-bold text-[#111827]">
-            {order.orderCode}
-          </span>
-
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm font-semibold ${statusStyle.badgeClass}`}
-          >
-            <span className="relative flex h-2 w-2">
-              {isCutoffBreached && !prefersReducedMotion && (
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#BE123C] opacity-75" />
-              )}
-              <span
-                className={`relative inline-flex h-2 w-2 rounded-full ${statusStyle.barClass}`}
-              />
+      <div className="relative z-10 flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.15fr)_auto] md:items-center md:gap-6">
+        {/* Column 1 — Identity */}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-mono text-sm font-semibold tracking-tight whitespace-nowrap text-[#111827]">
+              {order.orderCode}
             </span>
-            <span>{statusStyle.label}</span>
-          </span>
+
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap ${statusStyle.badgeClass}`}
+            >
+              <span className="relative flex h-2 w-2 shrink-0">
+                {isCutoffBreached && !prefersReducedMotion && (
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#BE123C] opacity-75" />
+                )}
+                <span
+                  className={`relative inline-flex h-2 w-2 rounded-full ${statusStyle.barClass}`}
+                />
+              </span>
+              <span>{statusStyle.label}</span>
+            </span>
+          </div>
+
+          <h3 className="mt-2 text-lg leading-snug font-semibold text-[#111827]">
+            {order.productName}
+          </h3>
+
+          <p className="mt-1 truncate text-sm text-[#4B5563]">
+            {order.clientName}
+          </p>
         </div>
 
-        {/* 2. Product Title */}
-        <h3 className="mt-3 text-base font-semibold leading-snug text-[#111827]">
-          {order.productName}
-        </h3>
-
-        {/* 3. Progress Bar + Pieces + Optional Defect Callout */}
-        <div className="mt-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="font-mono font-semibold text-[#374151] tabular-nums">
+        {/* Column 2 — Live Progress & Risk */}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[15px] font-semibold whitespace-nowrap text-[#111827] tabular-nums">
               {order.completedQty} / {order.totalQty}{" "}
-              <span className="font-sans font-normal text-[#4B5563]">pcs</span>
+              <span className="font-sans font-medium text-[#4B5563]">pcs</span>
             </span>
 
             {order.defectQty > 0 && (
-              <span className="inline-flex items-center gap-1 font-mono text-sm font-semibold text-[#BE123C] tabular-nums">
-                <AlertCircle className="h-4 w-4" />
-                <span>{order.defectQty} defect</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FECDD3] bg-[#FFF1F2] px-2.5 py-0.5 font-mono text-sm font-semibold whitespace-nowrap text-[#BE123C] tabular-nums">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {order.defectQty}{" "}
+                  {order.defectQty === 1 ? "defect" : "defects"}
+                </span>
               </span>
             )}
           </div>
 
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#EFECE4]">
+          <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-[#EFECE4]">
             <motion.div
               initial={false}
               animate={{ width: `${progressPct}%` }}
@@ -211,27 +222,28 @@ export function OrderCard({
               )}
             </motion.div>
           </div>
+
+          {inlineReason && (
+            <div
+              className={`mt-3 flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm leading-snug font-semibold ${
+                isCutoffBreached
+                  ? "border-[#FECDD3] bg-[#FFF1F2] text-[#9F1239]"
+                  : "border-[#FDE68A] bg-[#FEF3C7]/80 text-[#92400E]"
+              }`}
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span className="min-w-0">{inlineReason}</span>
+            </div>
+          )}
         </div>
 
-        {/* Single crisp inline reason strip ONLY on DELAYED / AT_RISK cards */}
-        {inlineReason && (
-          <div
-            className={`mt-3.5 flex items-start gap-2 rounded-xl border px-3 py-2 text-sm font-semibold leading-snug ${
-              isCutoffBreached
-                ? "border-[#FECDD3] bg-[#FFF1F2] text-[#9F1239]"
-                : "border-[#FDE68A] bg-[#FEF3C7]/80 text-[#92400E]"
-            }`}
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{inlineReason}</span>
-          </div>
-        )}
-
-        {/* 4. Bottom Row: Clear ETA / Cutoff Status + Inspect Cue */}
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#EFECE4] pt-3 text-sm">
+        {/* Column 3 — ETA & Action (Right-Aligned, Never Wraps) */}
+        <div className="flex items-center justify-between gap-3 border-t border-[#EFECE4] pt-3.5 md:flex-col md:items-end md:justify-center md:gap-2.5 md:border-t-0 md:pt-0">
           <span
-            className={`inline-flex items-center gap-1.5 font-mono font-semibold tabular-nums ${
-              isCutoffBreached ? "text-[#BE123C]" : "text-[#4B5563]"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-sm font-semibold whitespace-nowrap tabular-nums ${
+              isCutoffBreached
+                ? "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
+                : "border-[#E2DFD7] bg-[#F7F6F2] text-[#374151]"
             }`}
           >
             <Clock className="h-4 w-4 shrink-0" />
@@ -242,9 +254,9 @@ export function OrderCard({
             </span>
           </span>
 
-          <span className="inline-flex items-center gap-1 font-semibold text-[#065F46] transition-transform duration-200 group-hover:translate-x-1">
+          <span className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#E2DFD7] bg-white px-4 text-sm font-semibold whitespace-nowrap text-[#111827] transition-colors group-hover:border-[#065F46]/50 group-hover:bg-[#ECFDF5]/60 group-hover:text-[#065F46]">
             <span>Inspect</span>
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
           </span>
         </div>
       </div>

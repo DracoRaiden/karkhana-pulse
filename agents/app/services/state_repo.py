@@ -12,11 +12,16 @@ from agents.app.config import settings
 from contracts.schemas import (
     ApprovalCard,
     ApprovalStatus,
+    AttendanceLog,
+    CashAdvanceRecord,
+    ClientReceivable,
     FloorEventParsed,
     InternalApprovalRecord,
+    LedgerEntry,
     MaterialStock,
     Order,
     OrderStatus,
+    PriceCreepAlert,
     Worker,
     WorkshopStateSnapshot,
 )
@@ -125,6 +130,11 @@ class LocalWorkshopStateRepo(WorkshopStateRepo):
         self._workers: dict[str, Worker] = {}
         self._stock: dict[str, MaterialStock] = {}
         self._floor_events: list[FloorEventParsed] = []
+        self._price_creep_alerts: list[PriceCreepAlert] = []
+        self._attendance_logs: list[AttendanceLog] = []
+        self._cash_advances: list[CashAdvanceRecord] = []
+        self._ledger_entries: list[LedgerEntry] = []
+        self._client_receivables: list[ClientReceivable] = []
         self._approvals: dict[str, InternalApprovalRecord] = {}
         self._pkr_saved_today: int = 0
         self._pkr_at_risk: int = 0
@@ -162,6 +172,21 @@ class LocalWorkshopStateRepo(WorkshopStateRepo):
             pending_approvals=pending_approvals,
             resolved_approvals=resolved_approvals,
             floor_events=floor_events,
+            price_creep_alerts=[
+                a.model_copy(deep=True) for a in self._price_creep_alerts
+            ],
+            attendance_logs=[
+                log.model_copy(deep=True) for log in self._attendance_logs
+            ],
+            cash_advances=[
+                adv.model_copy(deep=True) for adv in self._cash_advances
+            ],
+            ledger_entries=[
+                entry.model_copy(deep=True) for entry in self._ledger_entries
+            ],
+            client_receivables=[
+                rec.model_copy(deep=True) for rec in self._client_receivables
+            ],
             pkr_saved_today=self._pkr_saved_today,
             pkr_at_risk=self._pkr_at_risk,
             last_updated=self._last_updated,
@@ -187,6 +212,21 @@ class LocalWorkshopStateRepo(WorkshopStateRepo):
             }
             self._floor_events = [
                 evt.model_copy(deep=True) for evt in snapshot.floor_events
+            ]
+            self._price_creep_alerts = [
+                a.model_copy(deep=True) for a in snapshot.price_creep_alerts
+            ]
+            self._attendance_logs = [
+                log.model_copy(deep=True) for log in snapshot.attendance_logs
+            ]
+            self._cash_advances = [
+                adv.model_copy(deep=True) for adv in snapshot.cash_advances
+            ]
+            self._ledger_entries = [
+                entry.model_copy(deep=True) for entry in snapshot.ledger_entries
+            ]
+            self._client_receivables = [
+                rec.model_copy(deep=True) for rec in snapshot.client_receivables
             ]
 
             # Preserve any server-side task_token already stored for matching approvals
@@ -224,6 +264,11 @@ class LocalWorkshopStateRepo(WorkshopStateRepo):
             self._workers = {}
             self._stock = {}
             self._floor_events = []
+            self._price_creep_alerts = []
+            self._attendance_logs = []
+            self._cash_advances = []
+            self._ledger_entries = []
+            self._client_receivables = []
             self._approvals = {}
             self._pkr_saved_today = 0
             self._pkr_at_risk = 0

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -23,6 +23,7 @@ import type {
   ApprovalDecisionRequest,
   BootstrapResponse,
   Order,
+  ProductionStage,
 } from "@/types/contracts";
 import { useWorkshopSync } from "@/hooks/useWorkshopSync";
 import {
@@ -35,7 +36,10 @@ import {
 import { DEMO_SCENARIOS } from "@/lib/demoScenarios";
 import { formatPkr } from "@/lib/format";
 import { ValueKpiStrip } from "@/components/owner/ValueKpiStrip";
-import { KanbanBoard } from "@/components/owner/KanbanBoard";
+import {
+  KanbanBoard,
+  type StageFocusRequest,
+} from "@/components/owner/KanbanBoard";
 import { OrderDetailDrawer } from "@/components/owner/OrderDetailDrawer";
 import { ApprovalsPanel } from "@/components/owner/ApprovalsPanel";
 import { KarigarWagesStockPanel } from "@/components/owner/KarigarWagesStockPanel";
@@ -81,6 +85,17 @@ export function OwnerControlClient() {
   );
   const [isSimulatingCrisis, setIsSimulatingCrisis] = useState<boolean>(false);
   const [qrOpen, setQrOpen] = useState<boolean>(false);
+  const [stageFocusRequest, setStageFocusRequest] =
+    useState<StageFocusRequest | null>(null);
+  const ordersBoardRef = useRef<HTMLDivElement | null>(null);
+
+  const focusStageOnBoard = (stage: ProductionStage) => {
+    setStageFocusRequest((prev) => ({ stage, seq: (prev?.seq ?? 0) + 1 }));
+    ordersBoardRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  };
 
   const pendingApprovals = useMemo(
     () => state?.pendingApprovals ?? [],
@@ -312,7 +327,8 @@ export function OwnerControlClient() {
   ];
 
   // Conditional 1-Line Alert Strip text for Orders panel
-  const primaryThreatCode = threatenedOrders[0]?.orderCode ?? "ORD-402";
+  const primaryThreatOrder = threatenedOrders[0] ?? null;
+  const primaryThreatCode = primaryThreatOrder?.orderCode ?? "ORD-402";
   const pendingCount = pendingApprovals.length;
 
   return (
@@ -522,16 +538,24 @@ export function OwnerControlClient() {
               {/* Accurate, Conditional 1-Line Alert Strip (ONLY When Needed) */}
               {pkrAtRisk > 0 ? (
                 <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-4 py-3 text-sm sm:flex-row sm:items-center sm:text-base">
-                  <div className="flex items-start gap-2.5 text-[#9F1239] sm:items-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (primaryThreatOrder) {
+                        focusStageOnBoard(primaryThreatOrder.currentStage);
+                      }
+                    }}
+                    className="flex min-h-10 flex-1 items-start gap-2.5 text-left text-[#9F1239] transition-opacity hover:opacity-85 focus:outline-none focus-visible:underline cursor-pointer sm:items-center"
+                  >
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#BE123C] sm:mt-0" />
-                    <p className="font-medium">
-                      <strong className="font-semibold text-[#BE123C]">
+                    <span className="font-medium">
+                      <strong className="font-semibold text-[#BE123C] underline decoration-[#BE123C]/40 underline-offset-2">
                         {primaryThreatCode}
                       </strong>{" "}
                       is delayed past cutoff ({formatPkr(pkrAtRisk)} penalty at
                       risk). Review the rescue plan in Approvals.
-                    </p>
-                  </div>
+                    </span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => openApprovalsPanel(undefined, "pending")}
@@ -565,12 +589,17 @@ export function OwnerControlClient() {
               {/* Clean 3-Metric Summary Row */}
               <ValueKpiStrip state={state} loading={loading} />
 
-              {/* 4-Column Kanban Board */}
-              <KanbanBoard
-                orders={state?.orders ?? []}
-                recentlyUpdatedOrderCodes={recentlyUpdatedOrderCodes}
-                onSelectOrder={(order) => setSelectedOrderCode(order.orderCode)}
-              />
+              {/* Unified 4-Stage Orders Board */}
+              <div ref={ordersBoardRef}>
+                <KanbanBoard
+                  orders={state?.orders ?? []}
+                  recentlyUpdatedOrderCodes={recentlyUpdatedOrderCodes}
+                  onSelectOrder={(order) =>
+                    setSelectedOrderCode(order.orderCode)
+                  }
+                  stageFocusRequest={stageFocusRequest}
+                />
+              </div>
             </div>
           )}
 

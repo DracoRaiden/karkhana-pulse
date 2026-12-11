@@ -4,27 +4,27 @@ import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertTriangle,
-  Camera,
   Check,
   CheckCircle2,
+  Clock,
   FileSpreadsheet,
   Layers,
-  Minus,
+  MapPin,
+  MessageCircle,
+  Mic,
   Package,
-  Plus,
+  Receipt,
   RotateCcw,
-  ScanLine,
-  ShieldAlert,
+  ScanFace,
+  Send,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
   User,
-  Wallet,
   X,
-  ZoomIn,
 } from "lucide-react";
 import { formatPkr } from "@/lib/format";
 import { LandingBackdrop } from "@/components/landing/LandingBackdrop";
-import { ImageLightboxModal } from "@/components/shared/ImageLightboxModal";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import {
   AnimatedSegmentedControl,
@@ -34,6 +34,9 @@ import { RevealSection } from "@/components/motion/RevealSection";
 import { SpotlightTiltCard } from "@/components/motion/SpotlightTiltCard";
 import { StaggerGrid, StaggerItem } from "@/components/motion/StaggerGrid";
 
+// ---------------------------------------------------------------------------
+// Card 1: Day-0 WhatsApp Setup data
+// ---------------------------------------------------------------------------
 const RAW_WHATSAPP_LINES = [
   "Nordic ke 200 polo shirts ka order aa gaya (ORD-402)",
   "Master Tariq stitching line sambhal rahe hain",
@@ -58,12 +61,57 @@ const STRUCTURED_PILLS = [
   },
 ] as const;
 
+// ---------------------------------------------------------------------------
+// Card 3: Selfie Shift & Overtime options
+// ---------------------------------------------------------------------------
+const SHIFT_MODE_OPTIONS: readonly SegmentedOption<"8h" | "10h">[] = [
+  { value: "8h", label: "8h Regular" },
+  { value: "10h", label: "10h (2h OT)" },
+];
+
+// ---------------------------------------------------------------------------
+// Card 4: Voice & Chat Hisaab Co-Pilot prompts
+// ---------------------------------------------------------------------------
+type CopilotPromptId = "profit" | "udhaar" | "advance";
+
+const COPILOT_PROMPTS: readonly {
+  id: CopilotPromptId;
+  chipLabel: string;
+  spokenText: string;
+  mode: "qa" | "command";
+}[] = [
+  {
+    id: "profit",
+    chipLabel: "Net profit today?",
+    spokenText: "Aaj ka asli net munafa kitna bana?",
+    mode: "qa",
+  },
+  {
+    id: "udhaar",
+    chipLabel: "Who owes most?",
+    spokenText: "Sab se zyada udhaar kis party par baqi hai?",
+    mode: "qa",
+  },
+  {
+    id: "advance",
+    chipLabel: "Bilal 1,500 advance",
+    spokenText: "Bilal ko 1,500 rupay advance diya hai, likh lo",
+    mode: "command",
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Card 5: Auto Stock Deduction presets
+// ---------------------------------------------------------------------------
+const DAMAGE_PRESETS = [4, 10, 15] as const;
+
+// ---------------------------------------------------------------------------
+// Card 6: Management Approval language options
+// ---------------------------------------------------------------------------
 const GATE_LANG_OPTIONS: readonly SegmentedOption<"en" | "ur">[] = [
   { value: "en", label: "English" },
   { value: "ur", label: "Roman Urdu" },
 ];
-
-const PRESET_QUANTITIES = [2, 6, 15] as const;
 
 const formatMeters = (v: number) => `${v.toFixed(2)}m`;
 
@@ -73,18 +121,30 @@ export function InteractiveBentoSection() {
   // Card 1: Start from Old WhatsApp Chats
   const [chatParsed, setChatParsed] = useState(false);
 
-  // Card 2: Photo Defect & Stock Check (Real photo + Lightbox + 3-tier Anti-Fraud)
-  const [scanPhase, setScanPhase] = useState<"idle" | "scanning" | "scanned">(
-    "idle",
-  );
-  const [affectedQty, setAffectedQty] = useState<number>(15);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-  const scanTimerRef = useRef<number | null>(null);
+  // Card 2: Price-Creep Alert (Supplier Bill Scanner)
+  const [billScanned, setBillScanned] = useState(false);
+  const [pushbackSent, setPushbackSent] = useState(false);
 
-  // Card 3: Fair Karigar Pay Ledger
-  const [defectFlagged, setDefectFlagged] = useState(false);
+  // Card 3: Selfie Shift Attendance & Overtime Pay
+  const [shiftStep, setShiftStep] = useState<"idle" | "in" | "out">("idle");
+  const [shiftMode, setShiftMode] = useState<"8h" | "10h">("10h");
 
-  // Card 4: 1-Tap Owner Safety Gate
+  // Card 4: Voice & Chat Hisaab Co-Pilot
+  const [activePromptId, setActivePromptId] =
+    useState<CopilotPromptId>("profit");
+  const [isListening, setIsListening] = useState(false);
+  const [usedVoice, setUsedVoice] = useState(false);
+  const [advanceStatus, setAdvanceStatus] = useState<
+    "pending" | "saved" | "cancelled"
+  >("pending");
+  const voiceTimerRef = useRef<number | null>(null);
+
+  // Card 5: Automated Stock Updates & Restock Message
+  const [damagedQty, setDamagedQty] = useState<number>(15);
+  const [damageLogged, setDamageLogged] = useState(false);
+  const [restockSent, setRestockSent] = useState(false);
+
+  // Card 6: Management Approval in 1 Tap
   const [gateLang, setGateLang] = useState<"en" | "ur">("ur");
   const [gateDecision, setGateDecision] = useState<
     "paused" | "approved" | "rejected"
@@ -93,26 +153,70 @@ export function InteractiveBentoSection() {
 
   useEffect(() => {
     return () => {
-      if (scanTimerRef.current !== null) {
-        window.clearTimeout(scanTimerRef.current);
+      if (voiceTimerRef.current !== null) {
+        window.clearTimeout(voiceTimerRef.current);
       }
     };
   }, []);
 
-  const handleScanPhoto = () => {
-    if (scanPhase === "scanned") {
-      setScanPhase("idle");
-      return;
-    }
-    if (scanPhase === "scanning") return;
+  // Card 3 derived payroll math (mirrors agents/app/services/rekognition_attendance.py)
+  // REGULAR_SHIFT_HOURS = 8.0, overtime_hourly_pkr = 420, regular_hourly_pkr = round(420 / 1.5) = 280
+  const regularHours = 8;
+  const overtimeHours = shiftMode === "10h" ? 2 : 0;
+  const regularPayPkr = regularHours * 280; // PKR 2,240
+  const overtimePayPkr = overtimeHours * 420; // PKR 840 or 0
+  const totalShiftPayPkr = regularPayPkr + overtimePayPkr; // PKR 3,080 or 2,240
 
-    setScanPhase("scanning");
-    const delay = prefersReducedMotion ? 120 : 1050;
-    scanTimerRef.current = window.setTimeout(() => {
-      setScanPhase("scanned");
+  const handleShiftAction = () => {
+    if (shiftStep === "idle") {
+      setShiftStep("in");
+    } else if (shiftStep === "in") {
+      setShiftStep("out");
+    } else {
+      setShiftStep("idle");
+    }
+  };
+
+  // Card 4 voice simulation
+  const handleSelectPrompt = (id: CopilotPromptId, viaVoice = false) => {
+    setActivePromptId(id);
+    setUsedVoice(viaVoice);
+    if (id === "advance") {
+      setAdvanceStatus("pending");
+    }
+  };
+
+  const handleVoiceCommand = () => {
+    if (isListening) return;
+    const currentIdx = COPILOT_PROMPTS.findIndex(
+      (p) => p.id === activePromptId,
+    );
+    const nextPrompt =
+      COPILOT_PROMPTS[(currentIdx + 1) % COPILOT_PROMPTS.length];
+
+    setIsListening(true);
+    const delay = prefersReducedMotion ? 120 : 850;
+    voiceTimerRef.current = window.setTimeout(() => {
+      setIsListening(false);
+      handleSelectPrompt(nextPrompt.id, true);
     }, delay);
   };
 
+  const activePrompt =
+    COPILOT_PROMPTS.find((p) => p.id === activePromptId) ?? COPILOT_PROMPTS[0];
+
+  // Card 5 derived stock math (mirrors agents/app/engines/wage_stock_engine.py)
+  // ORD-402 uses MAT-01 at 0.75m per scrapped shirt; starts at 26.0m, reorder threshold 20.0m
+  const clothDeducted = damagedQty * 0.75;
+  const currentStockMeters = damageLogged
+    ? Math.max(0, 26.0 - clothDeducted)
+    : 26.0;
+  const belowThreshold = damageLogged && currentStockMeters < 20.0;
+  const stockBarPct = Math.round((currentStockMeters / 40) * 100);
+  const recommendedPoMeters = 30;
+  const recommendedPoCostPkr = recommendedPoMeters * 650; // PKR 19,500
+
+  // Card 6 derived track state
   const handleToggleApprove = () => {
     setGateDecision((prev) => {
       const next = prev === "approved" ? "paused" : "approved";
@@ -123,19 +227,6 @@ export function InteractiveBentoSection() {
     });
   };
 
-  const clampQty = (raw: number) => Math.max(1, Math.min(30, Math.round(raw)));
-
-  const clothNeeded = affectedQty * 0.75;
-  const remainingCloth = Math.max(0, 26.0 - clothNeeded);
-  const reviewHoldPkr = Math.round(affectedQty * 210 * 0.5);
-  const needsRestock = remainingCloth < 20;
-
-  const fabricMeters = scanPhase === "scanned" ? remainingCloth : 26;
-  const fabricWidth = Math.round((fabricMeters / 40) * 100);
-
-  const antiFraudTier: "small" | "medium" | "bulk" =
-    affectedQty <= 3 ? "small" : affectedQty <= 8 ? "medium" : "bulk";
-
   const trackProgress = gateDecision === "paused" ? 0.5 : 1;
   const trackColor =
     gateDecision === "approved"
@@ -145,11 +236,10 @@ export function InteractiveBentoSection() {
         : "#B45309";
 
   return (
-    <>
-      <section
-        id="features"
-        className="relative scroll-mt-18 flex min-h-[100dvh] flex-col justify-center overflow-x-clip border-b border-[#E2DFD7] bg-white/75 py-28 sm:py-36 lg:py-44"
-      >
+    <section
+      id="features"
+      className="relative flex min-h-[100dvh] scroll-mt-18 flex-col justify-center overflow-x-clip border-b border-[#E2DFD7] bg-white/75 py-24 sm:py-32 lg:py-40"
+    >
       <LandingBackdrop variant="bento" />
       <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <RevealSection className="mx-auto max-w-2xl text-center">
@@ -157,16 +247,19 @@ export function InteractiveBentoSection() {
             Click each card to test.
           </h2>
           <p className="mt-3 text-base text-[#374151] sm:text-lg">
-            Tap any live control below to see the factory twin react.
+            Tap any live control below to see how Karkhana Pulse protects your
+            workshop.
           </p>
         </RevealSection>
 
         <StaggerGrid className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
-          {/* CARD 1: Day-0 WhatsApp Setup */}
+          {/* =============================================================== */}
+          {/* CARD 1: Start from Old WhatsApp Chats (KEPT)                    */}
+          {/* =============================================================== */}
           <StaggerItem>
             <SpotlightTiltCard
               as="article"
-              className="h-full rounded-3xl border border-[#E2DFD7] bg-white p-5 shadow-xs sm:p-7"
+              className="flex h-full flex-col justify-between rounded-3xl border border-[#E2DFD7] bg-white p-5 shadow-xs sm:p-7"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
@@ -186,7 +279,7 @@ export function InteractiveBentoSection() {
                 </p>
 
                 {/* Interactive Toy: popLayout morph */}
-                <div className="mt-5 min-h-[186px] overflow-hidden rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+                <div className="mt-5 min-h-[208px] overflow-hidden rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
                   <AnimatePresence mode="popLayout" initial={false}>
                     {!chatParsed ? (
                       <motion.div
@@ -195,7 +288,10 @@ export function InteractiveBentoSection() {
                         initial={{ opacity: 0, scale: 0.96, y: 6 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.94, y: -8 }}
-                        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                        transition={{
+                          duration: 0.24,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
                         className="space-y-2.5"
                       >
                         {RAW_WHATSAPP_LINES.map((line, idx) => (
@@ -203,7 +299,9 @@ export function InteractiveBentoSection() {
                             key={line}
                             layout
                             initial={
-                              prefersReducedMotion ? undefined : { opacity: 0, x: -6 }
+                              prefersReducedMotion
+                                ? undefined
+                                : { opacity: 0, x: -6 }
                             }
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ delay: idx * 0.04, duration: 0.2 }}
@@ -280,452 +378,786 @@ export function InteractiveBentoSection() {
             </SpotlightTiltCard>
           </StaggerItem>
 
-          {/* CARD 2: Photo Defect & Stock Check (Real Photo, Lightbox & Anti-Fraud) */}
+          {/* =============================================================== */}
+          {/* CARD 2: Price-Creep Alerts (2ND POSITION — HIGH PRIORITY)       */}
+          {/* =============================================================== */}
           <StaggerItem>
             <SpotlightTiltCard
               as="article"
-              className="h-full rounded-3xl border border-[#E2DFD7] bg-white p-5 shadow-xs sm:p-7"
+              spotlightColor="rgba(190, 18, 60, 0.07)"
+              className="flex h-full flex-col justify-between rounded-3xl border border-[#E2DFD7] bg-white p-5 shadow-xs sm:p-7"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]">
-                    <Camera className="h-5 w-5" />
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]">
+                    <TrendingUp className="h-5 w-5" />
                   </span>
-                  <span className="rounded-full border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1 text-sm font-semibold text-[#374151]">
-                    Anti-Fraud Check
+                  <span className="rounded-full border border-[#FECDD3] bg-[#FFF1F2] px-3 py-1 text-sm font-semibold text-[#BE123C]">
+                    Price-Creep Alert
                   </span>
                 </div>
 
                 <h3 className="mt-4 text-xl font-bold tracking-tight text-[#111827]">
-                  Photo Defect &amp; Stock Check
+                  Catch Secret Supplier Price Spikes
                 </h3>
                 <p className="mt-1 text-base text-[#374151]">
-                  Verify oil stains, calculate cloth loss, and catch inflated
-                  scrap claims.
+                  Snap any paper bill. Auto-adds stock and flags quiet rate
+                  hikes of 5% or more.
                 </p>
 
-                {/* Interactive Toy */}
-                <div className="mt-5 space-y-3.5 rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
-                  {/* Real Clickable Photo Preview + Laser Scanline + Click-to-Zoom Pill */}
-                  <button
-                    type="button"
-                    onClick={() => setLightboxOpen(true)}
-                    aria-label="Zoom in on stained navy polo shirt photo"
-                    className="group relative block aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#CFCBC0] bg-white text-left cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[#065F46]"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/demo/stained-polo-shirt.jpg"
-                      alt="Real oil-stained navy polo shirt reported by a karigar"
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                    />
-
-                    {/* Subtle Click to zoom overlay pill */}
-                    <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#111827]/75 px-3 py-1 text-sm font-semibold text-white backdrop-blur-xs transition-colors group-hover:bg-[#065F46]">
-                      <ZoomIn className="h-3.5 w-3.5" />
-                      <span>Click to zoom</span>
+                {/* Interactive Toy: Supplier Bill Scan -> Price-Creep Flag */}
+                <div className="mt-5 min-h-[208px] rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-[#4B5563]">
+                    <span className="inline-flex items-center gap-1.5 text-[#111827]">
+                      <Receipt className="h-4 w-4 text-[#065F46]" />
+                      <span>Faisalabad Looms Co.</span>
                     </span>
+                    <span className="font-mono text-sm text-[#4B5563]">
+                      Bill #FL-819
+                    </span>
+                  </div>
 
-                    {/* Smooth continuous laser scanline while scanning */}
-                    {scanPhase === "scanning" && !prefersReducedMotion && (
-                      <>
-                        <motion.div
-                          initial={{ top: "0%" }}
-                          animate={{ top: ["0%", "94%", "0%"] }}
-                          transition={{
-                            duration: 1.0,
-                            repeat: Infinity,
-                            ease: "easeInOut",
-                          }}
-                          className="pointer-events-none absolute right-0 left-0 h-1 bg-[#10B981] shadow-[0_0_16px_5px_rgba(16,185,129,0.85)]"
-                        />
-                        <div className="pointer-events-none absolute inset-0 bg-[#065F46]/15" />
-                      </>
-                    )}
+                  <div className="mt-3 space-y-2.5">
+                    {/* Line Item 1: MAT-01 Navy Pique */}
+                    <div
+                      className={`rounded-xl border px-3.5 py-2.5 transition-colors ${
+                        billScanned
+                          ? "border-[#FECDD3] bg-[#FFF1F2]"
+                          : "border-[#E2DFD7] bg-white"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-[#111827]">
+                          Navy Cotton Pique · 30m
+                        </span>
+                        {billScanned ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#BE123C] px-2.5 py-0.5 font-mono text-sm font-bold text-white tabular-nums">
+                            +12.3% SPIKE
+                          </span>
+                        ) : (
+                          <span className="font-mono text-sm font-bold text-[#111827] tabular-nums">
+                            PKR 730/m
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 font-mono text-sm text-[#4B5563] tabular-nums">
+                        {billScanned
+                          ? "Was PKR 650/m → Now PKR 730/m (+PKR 2,400 extra)"
+                          : "Last paid baseline: PKR 650/m"}
+                      </p>
+                    </div>
 
-                    {/* Glowing defect detection reticle over stain area */}
+                    {/* Line Item 2: MAT-05 Thread Cones */}
+                    <div
+                      className={`rounded-xl border px-3.5 py-2.5 transition-colors ${
+                        billScanned
+                          ? "border-[#FDE68A] bg-[#FEF3C7]/75"
+                          : "border-[#E2DFD7] bg-white"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-[#111827]">
+                          Embroidery Thread · 15 cones
+                        </span>
+                        {billScanned ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#B45309] px-2.5 py-0.5 font-mono text-sm font-bold text-white tabular-nums">
+                            +7.4% SPIKE
+                          </span>
+                        ) : (
+                          <span className="font-mono text-sm font-bold text-[#111827] tabular-nums">
+                            PKR 365/cone
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 font-mono text-sm text-[#4B5563] tabular-nums">
+                        {billScanned
+                          ? "Was PKR 340 → Now PKR 365 · Stock auto-updated"
+                          : "Last paid baseline: PKR 340/cone"}
+                      </p>
+                    </div>
+
+                    {/* Optional WhatsApp Pushback Draft once sent */}
                     <AnimatePresence>
-                      {scanPhase === "scanned" && (
+                      {billScanned && pushbackSent && (
                         <motion.div
-                          initial={{ opacity: 0, scale: 1.25 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0, scale: 0.9 }}
-                          transition={{
-                            type: "spring",
-                            stiffness: 360,
-                            damping: 22,
-                          }}
-                          className="pointer-events-none absolute top-[28%] left-[34%] h-14 w-14 rounded-lg border-2 border-[#BE123C] bg-[#BE123C]/15 shadow-[0_0_14px_rgba(190,18,60,0.55)]"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          className="flex items-start gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2 text-sm font-medium text-[#065F46]"
                         >
-                          <span className="absolute -top-1 -left-1 h-2.5 w-2.5 border-t-2 border-l-2 border-white" />
-                          <span className="absolute -top-1 -right-1 h-2.5 w-2.5 border-t-2 border-r-2 border-white" />
-                          <span className="absolute -bottom-1 -left-1 h-2.5 w-2.5 border-b-2 border-l-2 border-white" />
-                          <span className="absolute -right-1 -bottom-1 h-2.5 w-2.5 border-r-2 border-b-2 border-white" />
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                          <span>
+                            WhatsApp pushback ready: &ldquo;Navy Pique jumped
+                            PKR 650 → 730 (+12.3%). Please revise rate.&rdquo;
+                          </span>
                         </motion.div>
                       )}
                     </AnimatePresence>
-                  </button>
-
-                  {/* Affected Quantity Stepper + Quick Presets (2, 6, 15) */}
-                  <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#E2DFD7] bg-white px-3 py-2.5">
-                    <label
-                      htmlFor="bento-shirts-affected"
-                      className="text-sm font-bold text-[#111827]"
-                    >
-                      Shirts affected
-                    </label>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="inline-flex items-center overflow-hidden rounded-xl border border-[#CFCBC0] bg-[#F7F6F2]">
-                        <button
-                          type="button"
-                          onClick={() => setAffectedQty((q) => clampQty(q - 1))}
-                          disabled={affectedQty <= 1}
-                          aria-label="Decrease shirts affected"
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center text-[#111827] transition-colors hover:bg-white disabled:opacity-40 cursor-pointer"
-                        >
-                          <Minus className="h-4 w-4" />
-                        </button>
-                        <input
-                          id="bento-shirts-affected"
-                          type="number"
-                          min={1}
-                          max={30}
-                          value={affectedQty}
-                          onChange={(e) => {
-                            const parsed = Number.parseInt(e.target.value, 10);
-                            if (!Number.isNaN(parsed)) {
-                              setAffectedQty(clampQty(parsed));
-                            }
-                          }}
-                          className="min-h-11 w-12 bg-white text-center font-mono text-base font-bold text-[#111827] tabular-nums focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setAffectedQty((q) => clampQty(q + 1))}
-                          disabled={affectedQty >= 30}
-                          aria-label="Increase shirts affected"
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center text-[#111827] transition-colors hover:bg-white disabled:opacity-40 cursor-pointer"
-                        >
-                          <Plus className="h-4 w-4" />
-                        </button>
-                      </div>
-
-                      <div
-                        className="flex items-center gap-1.5"
-                        role="group"
-                        aria-label="Quick shirt count presets"
-                      >
-                        {PRESET_QUANTITIES.map((preset) => {
-                          const active = affectedQty === preset;
-                          return (
-                            <button
-                              key={preset}
-                              type="button"
-                              onClick={() => setAffectedQty(preset)}
-                              className={`inline-flex min-h-11 min-w-10 items-center justify-center rounded-xl border px-2.5 font-mono text-sm font-bold transition-colors cursor-pointer ${
-                                active
-                                  ? "border-[#065F46] bg-[#065F46] text-white"
-                                  : "border-[#E2DFD7] bg-[#F7F6F2] text-[#374151] hover:border-[#065F46] hover:text-[#065F46]"
-                              }`}
-                            >
-                              {preset}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Dynamic 3-Signal Analysis Output */}
-                  <div className="space-y-2.5">
-                    {scanPhase === "scanned" ? (
-                      <motion.div
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          type: "spring",
-                          stiffness: 340,
-                          damping: 24,
-                        }}
-                        className="space-y-2.5"
-                      >
-                        {/* Signal 1: Stain Confirmed */}
-                        <div className="flex items-center gap-2 rounded-xl border border-[#E2DFD7] bg-white px-3 py-2 text-sm font-semibold text-[#111827]">
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#065F46]" />
-                          <span>
-                            Oil stain confirmed (Scrap) · Visible in photo: 1
-                            shirt
-                          </span>
-                        </div>
-
-                        {/* Signal 2: Inventory Impact (Navy Cotton Fabric) */}
-                        <div className="rounded-xl border border-[#E2DFD7] bg-white p-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
-                            <span className="text-[#374151]">
-                              Navy Cotton Fabric
-                            </span>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span
-                                className={`rounded-full border px-2.5 py-0.5 text-sm font-bold ${
-                                  needsRestock
-                                    ? "border-[#FDE68A] bg-[#FEF3C7] text-[#B45309]"
-                                    : "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
-                                }`}
-                              >
-                                {needsRestock
-                                  ? "Restock Required (< 20m)"
-                                  : "Stock OK"}
-                              </span>
-                              <span
-                                className={`font-mono tabular-nums ${
-                                  needsRestock
-                                    ? "text-[#B45309]"
-                                    : "text-[#065F46]"
-                                }`}
-                              >
-                                <AnimatedNumber
-                                  value={fabricMeters}
-                                  format={formatMeters}
-                                />{" "}
-                                (-{clothNeeded.toFixed(2)}m)
-                              </span>
-                            </div>
-                          </div>
-                          <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#F7F6F2] ring-1 ring-[#E2DFD7]">
-                            <motion.div
-                              className={`h-full rounded-full transition-colors duration-300 ${
-                                needsRestock ? "bg-[#B45309]" : "bg-[#065F46]"
-                              }`}
-                              initial={false}
-                              animate={{ width: `${fabricWidth}%` }}
-                              transition={{
-                                type: "spring",
-                                stiffness: 160,
-                                damping: 24,
-                              }}
-                            />
-                          </div>
-                        </div>
-
-                        {/* Signal 3: 3-Tier Anti-Fraud & Fair Pay Check */}
-                        <div
-                          className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm leading-relaxed font-semibold transition-colors ${
-                            antiFraudTier === "small"
-                              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
-                              : antiFraudTier === "medium"
-                                ? "border-[#FDE68A] bg-[#FEF3C7] text-[#92400E]"
-                                : "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
-                          }`}
-                        >
-                          {antiFraudTier === "small" ? (
-                            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-                          ) : antiFraudTier === "medium" ? (
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                          ) : (
-                            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                          )}
-                          <span>
-                            {antiFraudTier === "small"
-                              ? `Verified · Single photo matches small claim. Wage hold (PKR ${reviewHoldPkr.toLocaleString("en-US")}) sent for management review — earned pay untouched.`
-                              : antiFraudTier === "medium"
-                                ? `Photo Mismatch (1 shirt shown vs. ${affectedQty} claimed) · Group photo or scrap-bin count required before releasing ${clothNeeded.toFixed(2)}m cloth.`
-                                : `High-Risk Bulk Claim (1 shirt shown vs. ${affectedQty} claimed) · Physical scrap-bin check & management approval required before releasing ${clothNeeded.toFixed(2)}m cloth or requesting restock.`}
-                          </span>
-                        </div>
-                      </motion.div>
-                    ) : (
-                      <div className="rounded-xl border border-[#E2DFD7] bg-white p-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
-                          <span className="text-[#374151]">
-                            Navy Cotton Fabric
-                          </span>
-                          <span className="font-mono text-[#065F46] tabular-nums">
-                            <AnimatedNumber value={26} format={formatMeters} />{" "}
-                            / 40m
-                          </span>
-                        </div>
-                        <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#F7F6F2] ring-1 ring-[#E2DFD7]">
-                          <div
-                            className="h-full rounded-full bg-[#065F46]"
-                            style={{ width: "65%" }}
-                          />
-                        </div>
-                        <p className="mt-2.5 text-sm font-medium text-[#4B5563]">
-                          {scanPhase === "scanning"
-                            ? "Analyzing stain photo and checking claim count…"
-                            : "Pick a shirt count (2, 6, or 15) and tap below to test cloth math and anti-fraud checks."}
-                        </p>
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
 
-              <motion.button
-                type="button"
-                whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
-                onClick={handleScanPhoto}
-                disabled={scanPhase === "scanning"}
-                className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#065F46] px-5 text-base font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-75 cursor-pointer"
-              >
-                {scanPhase === "scanned" ? (
-                  <>
+              {!billScanned ? (
+                <motion.button
+                  type="button"
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+                  onClick={() => setBillScanned(true)}
+                  className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#065F46] px-5 text-base font-semibold text-white transition-colors hover:bg-[#047857] cursor-pointer"
+                >
+                  <AlertTriangle className="h-4 w-4" />
+                  <span>Check Bill for Price Spikes</span>
+                </motion.button>
+              ) : (
+                <div className="mt-4 flex items-center gap-2.5">
+                  <motion.button
+                    type="button"
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+                    onClick={() => setPushbackSent((prev) => !prev)}
+                    className={`inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-base font-semibold text-white transition-colors cursor-pointer ${
+                      pushbackSent
+                        ? "bg-[#047857]"
+                        : "bg-[#BE123C] hover:bg-[#9F1239]"
+                    }`}
+                  >
+                    {pushbackSent ? (
+                      <>
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Pushback Ready</span>
+                      </>
+                    ) : (
+                      <>
+                        <MessageCircle className="h-4 w-4" />
+                        <span>Challenge Vendor</span>
+                      </>
+                    )}
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+                    onClick={() => {
+                      setBillScanned(false);
+                      setPushbackSent(false);
+                    }}
+                    className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[#CFCBC0] bg-white px-4 text-base font-semibold text-[#111827] transition-colors hover:bg-[#F7F6F2] cursor-pointer"
+                  >
                     <RotateCcw className="h-4 w-4" />
-                    <span>Reset Check</span>
-                  </>
-                ) : (
-                  <>
-                    <ScanLine className="h-4 w-4" />
-                    <span>
-                      {scanPhase === "scanning"
-                        ? "Analyzing Photo…"
-                        : "Analyze Photo & Stock"}
-                    </span>
-                  </>
-                )}
-              </motion.button>
+                    <span>Reset</span>
+                  </motion.button>
+                </div>
+              )}
             </SpotlightTiltCard>
           </StaggerItem>
 
-          {/* CARD 3: Fair Karigar Pay Ledger */}
+          {/* =============================================================== */}
+          {/* CARD 3: Selfie Shift Attendance & Overtime Pay (NEW)            */}
+          {/* =============================================================== */}
           <StaggerItem>
             <SpotlightTiltCard
               as="article"
-              className="h-full rounded-3xl border border-[#E2DFD7] bg-white p-5 shadow-xs sm:p-7"
+              className="flex h-full flex-col justify-between rounded-3xl border border-[#E2DFD7] bg-white p-5 shadow-xs sm:p-7"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]">
-                    <Wallet className="h-5 w-5" />
+                    <ScanFace className="h-5 w-5" />
                   </span>
-                  <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 font-mono text-sm font-semibold text-[#065F46]">
-                    Zero Auto-Cut
+                  <span className="rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 text-sm font-semibold text-[#065F46]">
+                    Face + GPS
                   </span>
                 </div>
 
                 <h3 className="mt-4 text-xl font-bold tracking-tight text-[#111827]">
-                  Clear Karigar Pay (Hisaab)
+                  Selfie Attendance &amp; Overtime Pay
                 </h3>
                 <p className="mt-1 text-base text-[#374151]">
-                  Counts every stitched piece. Mistakes never cut pay
-                  automatically.
+                  A 2-second selfie confirms the karigar&apos;s face and factory
+                  GPS, then auto-calculates shift and overtime wages.
                 </p>
 
-                {/* Interactive Toy */}
-                <div className="mt-5 min-h-[186px] rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#A7F3D0] bg-white p-3.5">
+                {/* Interactive Toy: Clock In -> Clock Out -> Automatic OT Pay */}
+                <div className="mt-5 min-h-[218px] space-y-3 rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+                  {/* Worker Header + Shift Length Toggle */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2DFD7] bg-white px-3.5 py-2.5">
                     <div>
                       <p className="text-base font-bold text-[#111827]">
                         Master Tariq
                       </p>
                       <p className="text-sm text-[#4B5563]">
-                        42 shirts stitched today
+                        Stitching · OT after 8h
                       </p>
                     </div>
+                    <AnimatedSegmentedControl
+                      options={SHIFT_MODE_OPTIONS}
+                      value={shiftMode}
+                      onChange={setShiftMode}
+                      layoutId="bento-shift-mode-pill"
+                      ariaLabel="Select shift length"
+                      className="rounded-xl border-[#E2DFD7] bg-[#F7F6F2] p-1"
+                      buttonClassName="min-h-10 rounded-lg px-2.5 py-1 text-sm"
+                    />
+                  </div>
 
-                    {/* Emerald Shield Bounce Locking PKR 5,880 Untouched */}
-                    <motion.div
-                      key={defectFlagged ? "locked-bounce" : "locked-steady"}
-                      animate={
-                        defectFlagged && !prefersReducedMotion
-                          ? {
-                              scale: [1, 1.09, 0.97, 1.02, 1],
-                              boxShadow: [
-                                "0 0 0 0 rgba(6,95,70,0)",
-                                "0 0 0 7px rgba(6,95,70,0.22)",
-                                "0 0 0 0 rgba(6,95,70,0)",
-                              ],
-                            }
-                          : { scale: 1 }
-                      }
-                      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1.5"
+                  {/* Verification Badges (Rekognition + GPS Geofence) */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${
+                        shiftStep !== "idle"
+                          ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                          : "border-[#E2DFD7] bg-white text-[#4B5563]"
+                      }`}
                     >
-                      <motion.span
-                        animate={
-                          defectFlagged && !prefersReducedMotion
-                            ? { rotate: [0, -14, 10, 0] }
-                            : { rotate: 0 }
-                        }
-                        transition={{ duration: 0.45 }}
-                        className="inline-flex"
-                      >
-                        <ShieldCheck className="h-4 w-4 text-[#065F46]" />
-                      </motion.span>
-                      <span className="font-mono text-sm font-extrabold text-[#065F46] tabular-nums sm:text-base">
-                        Earned: <AnimatedNumber value={5880} format={formatPkr} />{" "}
-                        · Safe
+                      <ScanFace className="h-4 w-4 shrink-0" />
+                      <span className="truncate">
+                        {shiftStep !== "idle" ? "Face 99.1%" : "Face Match"}
                       </span>
-                    </motion.div>
+                    </div>
+
+                    <div
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${
+                        shiftStep !== "idle"
+                          ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                          : "border-[#E2DFD7] bg-white text-[#4B5563]"
+                      }`}
+                    >
+                      <MapPin className="h-4 w-4 shrink-0" />
+                      <span className="truncate">
+                        {shiftStep !== "idle" ? "On-Site (18m)" : "GPS ≤ 300m"}
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="mt-3 min-h-[80px]">
-                    <AnimatePresence mode="wait">
-                      {defectFlagged ? (
-                        <motion.div
-                          key="hold-chip"
-                          initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: -6, scale: 0.96 }}
-                          transition={{ type: "spring", stiffness: 360, damping: 24 }}
-                          className="space-y-1.5 rounded-xl border border-[#FDE68A] bg-[#FEF3C7] px-3.5 py-3 shadow-2xs"
-                        >
-                          <div className="flex items-start gap-2 text-sm font-bold text-[#B45309]">
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                            <span>
-                              15 stained shirts (PKR 1,575) · Waiting for
-                              Management Review
-                            </span>
-                          </div>
-                          <p className="text-sm font-medium text-[#374151]">
-                            Nothing is deducted until you check the photo and
-                            decide.
-                          </p>
-                        </motion.div>
-                      ) : (
-                        <motion.div
-                          key="no-hold"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          className="flex min-h-[68px] items-center rounded-xl border border-dashed border-[#CFCBC0] px-3.5 py-2.5 text-sm leading-relaxed font-medium text-[#4B5563]"
-                        >
-                          What if 15 shirts get stained? Tap below to see how
-                          earned wages stay protected.
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
+                  {/* Dynamic Shift Status & Pay Breakdown */}
+                  <AnimatePresence mode="wait">
+                    {shiftStep === "idle" ? (
+                      <motion.div
+                        key="shift-idle"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="rounded-xl border border-dashed border-[#CFCBC0] bg-white/70 px-3.5 py-3 text-sm font-medium text-[#4B5563]"
+                      >
+                        Tap below to clock Master Tariq in with a live selfie—no
+                        proxy attendance from outside the factory.
+                      </motion.div>
+                    ) : shiftStep === "in" ? (
+                      <motion.div
+                        key="shift-in"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#A7F3D0] bg-white px-3.5 py-3"
+                      >
+                        <div className="flex items-center gap-2 text-sm font-semibold text-[#065F46]">
+                          <Clock className="h-4 w-4 shrink-0" />
+                          <span>Clocked in at 09:00 AM PKT</span>
+                        </div>
+                        <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-sm font-bold text-[#065F46]">
+                          Active
+                        </span>
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        key="shift-out"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[#065F46]">
+                            {regularHours}h Regular
+                            {overtimeHours > 0
+                              ? ` + ${overtimeHours}h Overtime (1.5×)`
+                              : " · No Overtime"}
+                          </span>
+                          <span className="font-mono text-base font-extrabold text-[#065F46] tabular-nums">
+                            +
+                            <AnimatedNumber
+                              value={totalShiftPayPkr}
+                              format={formatPkr}
+                            />
+                          </span>
+                        </div>
+                        <p className="mt-1 font-mono text-sm text-[#374151] tabular-nums">
+                          {regularHours}h × 280
+                          {overtimeHours > 0
+                            ? ` + ${overtimeHours}h × 420`
+                            : ""}{" "}
+                          → Added straight to daily pay
+                        </p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               </div>
 
               <motion.button
                 type="button"
                 whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
-                onClick={() => setDefectFlagged((prev) => !prev)}
+                onClick={handleShiftAction}
                 className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#065F46] px-5 text-base font-semibold text-white transition-colors hover:bg-[#047857] cursor-pointer"
               >
-                {defectFlagged ? (
+                {shiftStep === "idle" ? (
                   <>
-                    <RotateCcw className="h-4 w-4" />
-                    <span>Reset</span>
+                    <ScanFace className="h-4 w-4" />
+                    <span>Clock In with Selfie</span>
+                  </>
+                ) : shiftStep === "in" ? (
+                  <>
+                    <Clock className="h-4 w-4" />
+                    <span>
+                      Clock Out ({shiftMode === "10h" ? "10h Shift" : "8h Shift"}
+                      ) &amp; Add Pay
+                    </span>
                   </>
                 ) : (
                   <>
-                    <AlertTriangle className="h-4 w-4" />
-                    <span>Report Stain Mistake</span>
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Reset Shift Demo</span>
                   </>
                 )}
               </motion.button>
             </SpotlightTiltCard>
           </StaggerItem>
 
-          {/* CARD 4: 1-Tap Owner Safety Gate */}
+          {/* =============================================================== */}
+          {/* CARD 4: Voice & Chat Daily Hisaab Co-Pilot (NEW)                */}
+          {/* =============================================================== */}
           <StaggerItem>
             <SpotlightTiltCard
               as="article"
-              className="h-full rounded-3xl border border-[#E2DFD7] bg-white p-5 shadow-xs sm:p-7"
+              className="flex h-full flex-col justify-between rounded-3xl border border-[#E2DFD7] bg-white p-5 shadow-xs sm:p-7"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]">
+                    <Mic className="h-5 w-5" />
+                  </span>
+                  <span className="rounded-full border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1 text-sm font-semibold text-[#374151]">
+                    Voice + Chat AI
+                  </span>
+                </div>
+
+                <h3 className="mt-4 text-xl font-bold tracking-tight text-[#111827]">
+                  Voice &amp; Chat Hisaab Co-Pilot
+                </h3>
+                <p className="mt-1 text-base text-[#374151]">
+                  Speak or type any question or command about today&apos;s
+                  hisaab kitaab—answered live from your workshop books.
+                </p>
+
+                {/* Interactive Toy: Quick Prompt Chips + Live Contextual Reply */}
+                <div className="mt-5 min-h-[218px] space-y-3 rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+                  {/* Tappable Prompt Chips */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {COPILOT_PROMPTS.map((p) => {
+                      const active = activePromptId === p.id && !isListening;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => handleSelectPrompt(p.id, false)}
+                          className={`inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-semibold transition-colors cursor-pointer ${
+                            active
+                              ? "border-[#065F46] bg-[#065F46] text-white"
+                              : "border-[#E2DFD7] bg-white text-[#374151] hover:border-[#065F46] hover:text-[#065F46]"
+                          }`}
+                        >
+                          {p.chipLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Mini Chat Conversation */}
+                  <AnimatePresence mode="wait">
+                    {isListening ? (
+                      <motion.div
+                        key="voice-listening"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="flex min-h-[146px] flex-col items-center justify-center gap-3 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-center"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          {[0, 1, 2, 3, 4].map((bar) => (
+                            <motion.span
+                              key={bar}
+                              animate={
+                                prefersReducedMotion
+                                  ? { height: 18 }
+                                  : { height: [10, 26, 12] }
+                              }
+                              transition={{
+                                duration: 0.55,
+                                repeat: Infinity,
+                                delay: bar * 0.08,
+                              }}
+                              className="w-1.5 rounded-full bg-[#065F46]"
+                            />
+                          ))}
+                        </div>
+                        <p className="text-sm font-semibold text-[#065F46]">
+                          Listening to Urdu / English voice command…
+                        </p>
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        key={activePrompt.id}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.2 }}
+                        className="space-y-2.5"
+                      >
+                        {/* Owner Question / Voice Command Bubble */}
+                        <div className="flex justify-end">
+                          <div className="inline-flex max-w-[92%] items-center gap-1.5 rounded-2xl rounded-br-sm bg-[#DCFCE7] px-3.5 py-2 text-sm font-semibold text-[#111827]">
+                            {usedVoice && (
+                              <Mic className="h-3.5 w-3.5 shrink-0 text-[#065F46]" />
+                            )}
+                            <span>&ldquo;{activePrompt.spokenText}&rdquo;</span>
+                          </div>
+                        </div>
+
+                        {/* Contextual Co-Pilot Reply */}
+                        <div className="rounded-2xl rounded-bl-sm border border-[#E2DFD7] bg-white p-3.5 text-sm text-[#111827] shadow-2xs">
+                          {activePrompt.id === "profit" && (
+                            <div className="space-y-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-bold text-[#065F46]">
+                                  Today&apos;s True Net Profit
+                                </span>
+                                <span className="font-mono text-base font-extrabold text-[#065F46] tabular-nums">
+                                  PKR 42,600
+                                </span>
+                              </div>
+                              <p className="font-mono text-sm text-[#4B5563] tabular-nums">
+                                Sales 84,000 − Expenses 12,500 − Wages 28,900
+                              </p>
+                            </div>
+                          )}
+
+                          {activePrompt.id === "udhaar" && (
+                            <div className="space-y-1.5">
+                              <p className="font-semibold text-[#111827]">
+                                Top unpaid balance:{" "}
+                                <span className="font-mono font-bold text-[#BE123C]">
+                                  Nordic Apparel (PKR 68,000)
+                                </span>
+                              </p>
+                              <p className="text-sm text-[#4B5563]">
+                                Next: Al-Rehman Exports (PKR 48,000) · 1-tap
+                                WhatsApp reminder ready.
+                              </p>
+                            </div>
+                          )}
+
+                          {activePrompt.id === "advance" && (
+                            <div className="space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-bold text-[#111827]">
+                                  Worker Advance · Bilal Ahmed
+                                </span>
+                                <span className="font-mono text-sm font-extrabold text-[#065F46] tabular-nums">
+                                  PKR 1,500
+                                </span>
+                              </div>
+                              {advanceStatus === "pending" ? (
+                                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setAdvanceStatus("saved")}
+                                    className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#065F46] px-3 text-sm font-semibold text-white hover:bg-[#047857] cursor-pointer"
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    <span>Confirm &amp; Save</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setAdvanceStatus("cancelled")
+                                    }
+                                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#E2DFD7] bg-[#F7F6F2] px-3 text-sm font-semibold text-[#374151] hover:bg-white cursor-pointer"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                    <span>Cancel</span>
+                                  </button>
+                                </div>
+                              ) : advanceStatus === "saved" ? (
+                                <p className="inline-flex items-center gap-1.5 font-semibold text-[#065F46]">
+                                  <CheckCircle2 className="h-4 w-4" />
+                                  <span>
+                                    Saved to books · Deducted from Bilal&apos;s
+                                    pay slip
+                                  </span>
+                                </p>
+                              ) : (
+                                <p className="font-medium text-[#4B5563]">
+                                  Cancelled — books untouched.
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </div>
+
+              <motion.button
+                type="button"
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+                onClick={handleVoiceCommand}
+                disabled={isListening}
+                className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#065F46] px-5 text-base font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-75 cursor-pointer"
+              >
+                <Mic className="h-4 w-4" />
+                <span>
+                  {isListening
+                    ? "Listening…"
+                    : "Try Next Voice Command / Question"}
+                </span>
+              </motion.button>
+            </SpotlightTiltCard>
+          </StaggerItem>
+
+          {/* =============================================================== */}
+          {/* CARD 5: Automated Stock Deduction & Restock Message (NEW)       */}
+          {/* =============================================================== */}
+          <StaggerItem>
+            <SpotlightTiltCard
+              as="article"
+              className="flex h-full flex-col justify-between rounded-3xl border border-[#E2DFD7] bg-white p-5 shadow-xs sm:p-7"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]">
+                    <Package className="h-5 w-5" />
+                  </span>
+                  <span className="rounded-full border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1 text-sm font-semibold text-[#374151]">
+                    Auto Inventory
+                  </span>
+                </div>
+
+                <h3 className="mt-4 text-xl font-bold tracking-tight text-[#111827]">
+                  Auto Stock Drop &amp; Restock Message
+                </h3>
+                <p className="mt-1 text-base text-[#374151]">
+                  When shirts get damaged, replacement cloth deducts
+                  automatically and drafts a supplier restock message.
+                </p>
+
+                {/* Interactive Toy: Damage Presets -> Live Stock Bar -> Restock Draft */}
+                <div className="mt-5 min-h-[218px] space-y-3 rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+                  {/* Damaged Pieces Selector */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2DFD7] bg-white px-3.5 py-2.5">
+                    <span className="text-sm font-bold text-[#111827]">
+                      Damaged shirts (0.75m/pc)
+                    </span>
+                    <div
+                      className="flex items-center gap-1.5"
+                      role="group"
+                      aria-label="Select damaged shirt count"
+                    >
+                      {DAMAGE_PRESETS.map((qty) => {
+                        const active = damagedQty === qty;
+                        return (
+                          <button
+                            key={qty}
+                            type="button"
+                            onClick={() => {
+                              setDamagedQty(qty);
+                              setRestockSent(false);
+                            }}
+                            className={`inline-flex min-h-9 min-w-10 items-center justify-center rounded-lg border px-2.5 font-mono text-sm font-bold transition-colors cursor-pointer ${
+                              active
+                                ? "border-[#065F46] bg-[#065F46] text-white"
+                                : "border-[#E2DFD7] bg-[#F7F6F2] text-[#374151] hover:border-[#065F46] hover:text-[#065F46]"
+                            }`}
+                          >
+                            {qty}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Live Navy Cotton Stock Meter */}
+                  <div className="rounded-xl border border-[#E2DFD7] bg-white p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
+                      <span className="text-[#111827]">
+                        Navy Cotton Fabric (MAT-01)
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-sm font-bold ${
+                            belowThreshold
+                              ? "border-[#FDE68A] bg-[#FEF3C7] text-[#B45309]"
+                              : "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                          }`}
+                        >
+                          {belowThreshold ? "Low (< 20m)" : "Stock OK"}
+                        </span>
+                        <span
+                          className={`font-mono tabular-nums ${
+                            belowThreshold ? "text-[#B45309]" : "text-[#065F46]"
+                          }`}
+                        >
+                          <AnimatedNumber
+                            value={currentStockMeters}
+                            format={formatMeters}
+                          />
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#F7F6F2] ring-1 ring-[#E2DFD7]">
+                      <motion.div
+                        className={`h-full rounded-full transition-colors duration-300 ${
+                          belowThreshold ? "bg-[#B45309]" : "bg-[#065F46]"
+                        }`}
+                        initial={false}
+                        animate={{ width: `${stockBarPct}%` }}
+                        transition={{
+                          type: "spring",
+                          stiffness: 160,
+                          damping: 24,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Restock Draft / Status */}
+                  <AnimatePresence mode="wait">
+                    {!damageLogged ? (
+                      <motion.div
+                        key="stock-idle"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="rounded-xl border border-dashed border-[#CFCBC0] bg-white/70 px-3.5 py-2.5 text-sm font-medium text-[#4B5563]"
+                      >
+                        Tap below to log {damagedQty} damaged shirts (−
+                        {clothDeducted.toFixed(2)}m) and watch stock &amp;
+                        restock alerts update.
+                      </motion.div>
+                    ) : belowThreshold ? (
+                      <motion.div
+                        key="stock-po"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        className={`rounded-xl border px-3.5 py-2.5 text-sm ${
+                          restockSent
+                            ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                            : "border-[#FDE68A] bg-[#FEF3C7]/85 text-[#92400E]"
+                        }`}
+                      >
+                        {restockSent ? (
+                          <div className="flex items-start gap-2 font-semibold">
+                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                            <span>
+                              Restock WhatsApp sent to Faisalabad Looms Co. for{" "}
+                              {recommendedPoMeters}m (
+                              {formatPkr(recommendedPoCostPkr)}).
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="space-y-1">
+                            <p className="font-bold">
+                              Auto-Drafted Restock Message ({recommendedPoMeters}
+                              m · {formatPkr(recommendedPoCostPkr)}):
+                            </p>
+                            <p className="font-medium text-[#111827]">
+                              &ldquo;Assalam-o-Alaikum Faisalabad Looms, aaj
+                              urgent {recommendedPoMeters}m Navy Pique (MAT-01)
+                              chahiye. Delivery confirm karein.&rdquo;
+                            </p>
+                          </div>
+                        )}
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        key="stock-ok"
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        className="flex items-start gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2.5 text-sm font-semibold text-[#065F46]"
+                      >
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>
+                          Deducted {clothDeducted.toFixed(2)}m automatically.
+                          Still above 20m limit—no restock PO needed yet.
+                        </span>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </div>
+
+              {!damageLogged ? (
+                <motion.button
+                  type="button"
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+                  onClick={() => setDamageLogged(true)}
+                  className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#065F46] px-5 text-base font-semibold text-white transition-colors hover:bg-[#047857] cursor-pointer"
+                >
+                  <Layers className="h-4 w-4" />
+                  <span>
+                    Log {damagedQty} Damaged Shirts (−{clothDeducted.toFixed(2)}
+                    m)
+                  </span>
+                </motion.button>
+              ) : belowThreshold && !restockSent ? (
+                <div className="mt-4 flex items-center gap-2.5">
+                  <motion.button
+                    type="button"
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+                    onClick={() => setRestockSent(true)}
+                    className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#065F46] px-4 text-base font-semibold text-white transition-colors hover:bg-[#047857] cursor-pointer"
+                  >
+                    <Send className="h-4 w-4" />
+                    <span>Send Restock Message</span>
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+                    onClick={() => {
+                      setDamageLogged(false);
+                      setRestockSent(false);
+                    }}
+                    className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[#CFCBC0] bg-white px-4 text-base font-semibold text-[#111827] transition-colors hover:bg-[#F7F6F2] cursor-pointer"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Reset</span>
+                  </motion.button>
+                </div>
+              ) : (
+                <motion.button
+                  type="button"
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+                  onClick={() => {
+                    setDamageLogged(false);
+                    setRestockSent(false);
+                  }}
+                  className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#065F46] px-5 text-base font-semibold text-white transition-colors hover:bg-[#047857] cursor-pointer"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span>Reset Stock Demo</span>
+                </motion.button>
+              )}
+            </SpotlightTiltCard>
+          </StaggerItem>
+
+          {/* =============================================================== */}
+          {/* CARD 6: Management Approval in 1 Tap (KEPT)                     */}
+          {/* =============================================================== */}
+          <StaggerItem>
+            <SpotlightTiltCard
+              as="article"
+              className="flex h-full flex-col justify-between rounded-3xl border border-[#E2DFD7] bg-white p-5 shadow-xs sm:p-7"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
@@ -746,7 +1178,7 @@ export function InteractiveBentoSection() {
                 </p>
 
                 {/* Interactive Toy */}
-                <div className="mt-5 rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+                <div className="mt-5 min-h-[218px] rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
                   {/* 3-Node Approval Track with Animated SVG Progress Line */}
                   <div className="relative">
                     <svg
@@ -769,7 +1201,10 @@ export function InteractiveBentoSection() {
                         strokeLinecap="round"
                         initial={false}
                         animate={{ pathLength: trackProgress }}
-                        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                        transition={{
+                          duration: 0.45,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
                       />
                     </svg>
 
@@ -914,12 +1349,5 @@ export function InteractiveBentoSection() {
         </StaggerGrid>
       </div>
     </section>
-
-    <ImageLightboxModal
-      imageUrl={lightboxOpen ? "/demo/stained-polo-shirt.jpg" : null}
-      caption="Real oil-stained navy polo shirt · 1 shirt visible in karigar photo"
-      onClose={() => setLightboxOpen(false)}
-    />
-    </>
   );
 }
