@@ -14,7 +14,7 @@ load_dotenv(REPO_ROOT / ".env", override=False)
 
 StorageMode = Literal["local", "aws"]
 LlmMode = Literal["local_fallback", "bedrock"]
-SttMode = Literal["local_fallback", "aws_transcribe"]
+SttMode = Literal["local_fallback", "bedrock_audio", "aws_transcribe"]
 
 
 def _parse_cors_origins(raw: str | None) -> list[str]:
@@ -39,6 +39,8 @@ def _parse_llm_mode(raw: str | None) -> LlmMode:
 
 def _parse_stt_mode(raw: str | None) -> SttMode:
     value = (raw or "local_fallback").strip().lower()
+    if value == "bedrock_audio":
+        return "bedrock_audio"
     if value == "aws_transcribe":
         return "aws_transcribe"
     return "local_fallback"
@@ -102,9 +104,10 @@ class Settings:
     )
     LOCAL_BASE_URL: str = "http://localhost:8000"
 
-    # AWS Bedrock / Transcribe / Infrastructure configuration
-    AWS_REGION: str = "us-east-1"
-    BEDROCK_MODEL_ID: str = "us.amazon.nova-2-lite-v1:0"
+    # AWS Bedrock / Audio STT / Infrastructure configuration
+    AWS_REGION: str = "ap-southeast-2"
+    BEDROCK_MODEL_ID: str = "global.amazon.nova-2-lite-v1:0"
+    BEDROCK_AUDIO_MODEL_ID: str = "mistral.voxtral-small-24b-2507"
     BEDROCK_TIMEOUT_SECONDS: int = 25
     BEDROCK_FALLBACK_ON_ERROR: bool = True
     TRANSCRIBE_LANGUAGE_CODE: str = "ur-PK"
@@ -141,8 +144,11 @@ def get_settings() -> Settings:
             Path("agents") / ".local_uploads",
         ),
         LOCAL_BASE_URL=os.getenv("LOCAL_BASE_URL", "http://localhost:8000").rstrip("/"),
-        AWS_REGION=os.getenv("AWS_REGION", "us-east-1"),
-        BEDROCK_MODEL_ID=os.getenv("BEDROCK_MODEL_ID", "us.amazon.nova-2-lite-v1:0"),
+        AWS_REGION=os.getenv("AWS_REGION", "ap-southeast-2"),
+        BEDROCK_MODEL_ID=os.getenv("BEDROCK_MODEL_ID", "global.amazon.nova-2-lite-v1:0"),
+        BEDROCK_AUDIO_MODEL_ID=os.getenv(
+            "BEDROCK_AUDIO_MODEL_ID", "mistral.voxtral-small-24b-2507"
+        ),
         BEDROCK_TIMEOUT_SECONDS=_parse_int(os.getenv("BEDROCK_TIMEOUT_SECONDS"), 25),
         BEDROCK_FALLBACK_ON_ERROR=_parse_bool(os.getenv("BEDROCK_FALLBACK_ON_ERROR"), True),
         TRANSCRIBE_LANGUAGE_CODE=os.getenv("TRANSCRIBE_LANGUAGE_CODE", "ur-PK"),

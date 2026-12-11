@@ -16,6 +16,7 @@ from agents.app.graph.intake_agent import IntakeAgent
 from agents.app.services.bedrock_client import BedrockClient
 from agents.app.services.media_loader import MediaLoader, detect_image_format
 from agents.app.services.state_repo import LocalWorkshopStateRepo
+from agents.app.services.stt_service import BedrockAudioSttService
 from contracts.schemas import BootstrapRequest, FloorEventRequest, ProductionStage
 
 
@@ -30,11 +31,13 @@ def main() -> int:
     live_cfg = replace(
         base_cfg,
         LLM_MODE="bedrock",
+        STT_MODE="bedrock_audio",
         BEDROCK_FALLBACK_ON_ERROR=False,
     )
 
-    print(f"Region:   {live_cfg.AWS_REGION}")
-    print(f"Model ID: {live_cfg.BEDROCK_MODEL_ID}")
+    print(f"Region:         {live_cfg.AWS_REGION}")
+    print(f"Model ID:       {live_cfg.BEDROCK_MODEL_ID}")
+    print(f"Audio Model ID: {live_cfg.BEDROCK_AUDIO_MODEL_ID}")
 
     repo = LocalWorkshopStateRepo(seed_file_path=live_cfg.SEED_FILE_PATH)
     seed_state = repo.get_snapshot()
@@ -72,23 +75,24 @@ def main() -> int:
         print(f"FAIL | {exc}")
 
     # ------------------------------------------------------------------
-    # 2. Vision QC: oil_stain_polo.jpg (optional fixture)
+    # 2. Vision QC: oil_stain_polo.jpg or oil_stain_polo.png
     # ------------------------------------------------------------------
-    _print_header("TEST 2: Bedrock Converse Vision QC (oil_stain_polo.jpg)")
-    fixture_img = REPO_ROOT / "agents" / "fixtures" / "media" / "oil_stain_polo.jpg"
+    _print_header("TEST 2: Bedrock Converse Vision QC (oil_stain_polo)")
+    fixture_jpg = REPO_ROOT / "agents" / "fixtures" / "media" / "oil_stain_polo.jpg"
+    fixture_png = REPO_ROOT / "agents" / "fixtures" / "media" / "oil_stain_polo.png"
+    fixture_img = fixture_jpg if fixture_jpg.is_file() else fixture_png
     if not fixture_img.is_file():
         print(
-            "SKIP | agents/fixtures/media/oil_stain_polo.jpg not found yet.\n"
-            "       Add a synthetic fabric oil-stain photo at that path and re-run "
-            "to verify live multimodal Vision QC."
+            "SKIP | Neither oil_stain_polo.jpg nor oil_stain_polo.png found in agents/fixtures/media/."
         )
     else:
         try:
             raw_img = fixture_img.read_bytes()
             img_fmt = detect_image_format(str(fixture_img), raw_img)
+            rel_key = f"fixtures/media/{fixture_img.name}"
             vision_req = FloorEventRequest(
                 text="Order 402 polo shirts par oil stain lag gaya, kitni damage hai check karein",
-                image_s3_key="fixtures/media/oil_stain_polo.jpg",
+                image_s3_key=rel_key,
                 station=ProductionStage.STITCHING,
                 submitted_by="Master Tariq",
             )
@@ -97,10 +101,10 @@ def main() -> int:
                 seed_state,
                 image_bytes=raw_img,
                 image_format=img_fmt,
-                image_preview_url=loader.get_preview_url("fixtures/media/oil_stain_polo.jpg"),
+                image_preview_url=loader.get_preview_url(rel_key),
             )
             print(
-                f"PASS | latency={trace_vis.get('latencyMs')}ms | "
+                f"PASS | file={fixture_img.name} | latency={trace_vis.get('latencyMs')}ms | "
                 f"tokens(in={trace_vis.get('inputTokens')}, out={trace_vis.get('outputTokens')}) | "
                 f"format={img_fmt}"
             )
@@ -138,6 +142,38 @@ def main() -> int:
     except Exception as exc:
         failures += 1
         print(f"FAIL | {exc}")
+
+    # ------------------------------------------------------------------
+    # 4. Bedrock Converse Audio STT (mistral.voxtral-small-24b-2507)
+    # ------------------------------------------------------------------
+    _print_header(
+        f"TEST 4: Bedrock Converse Audio STT ({live_cfg.BEDROCK_AUDIO_MODEL_ID})"
+    )
+    media_dir = REPO_ROOT / "agents" / "fixtures" / "media"
+    audio_candidates = [
+        media_dir / name
+        for name in (
+            "scenario1_stain.webm",
+            "scenario1_stain.m4a",
+            "scenario1_stain.mp3",
+            "scenario1_stain.wav",
+            "scenario1_stain.ogg",
+        )
+    ]
+    fixture_audio = next((p for p in audio_candidates if p.is_file()), None)
+    if fixture_audio is None:
+        print(
+            "SKIP | No scenario1_stain.{webm,m4a,mp3,wav,ogg} found in agents/fixtures/media/ yet.\n"
+            "       Add a 4-8s Roman Urdu voice note at that path and re-run to verify live Voxtral STT."
+        )
+    else:
+        try:
+            audio_stt = BedrockAudioSttService(app_settings=live_cfg, media_loader=loader)
+            transcript = audio_stt.transcribe(f"fixtures/media/{fixture_audio.name}")
+            print(f"PASS | file={fixture_audio.name} | transcript={transcript!r}")
+        except Exception as exc:
+            failures += 1
+            print(f"FAIL | {exc}")
 
     print("\n" + "-" * 72)
     if failures == 0:

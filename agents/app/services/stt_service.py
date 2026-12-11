@@ -1,4 +1,6 @@
-"""Speech-to-Text (STT) Service Interface, Amazon Transcribe (`ur-PK`) & Local Fallback."""
+"""Speech-to-Text (STT) Service Interface, Bedrock Converse Audio (Voxtral),
+Amazon Transcribe (`ur-PK`), & Local Fallback.
+"""
 
 from __future__ import annotations
 
@@ -11,17 +13,43 @@ from typing import Any, Callable
 from uuid import uuid4
 
 import boto3
+from botocore.config import Config as BotocoreConfig
 import httpx
 
 from agents.app.config import Settings, settings as default_settings
+from agents.app.services.media_loader import MediaLoader
 
 logger = logging.getLogger(__name__)
 
 SUPPORTED_TRANSCRIBE_FORMATS = {"webm", "mp3", "wav", "mp4", "ogg"}
+SUPPORTED_BEDROCK_AUDIO_FORMATS = {
+    "mp3",
+    "opus",
+    "wav",
+    "aac",
+    "flac",
+    "mp4",
+    "ogg",
+    "mkv",
+    "mka",
+    "x-aac",
+    "m4a",
+    "mpeg",
+    "mpga",
+    "pcm",
+    "webm",
+}
+
+BEDROCK_AUDIO_TRANSCRIBE_PROMPT = (
+    "Transcribe this factory floor voice note spoken in Urdu, Roman Urdu, or English. "
+    "Return ONLY the clean verbatim transcript in Roman Urdu / English script "
+    "(preserving exact order numbers like Order 402 / ORD-402, piece counts, karigar names, "
+    "machine faults, and fabric defects). Do not add commentary or explanations."
+)
 
 
 class SttTranscriptionError(RuntimeError):
-    """Raised when Amazon Transcribe fails or times out."""
+    """Raised when Speech-to-Text transcription fails or times out."""
 
 
 def infer_audio_media_format(audio_s3_key: str) -> str:
@@ -31,6 +59,32 @@ def infer_audio_media_format(audio_s3_key: str) -> str:
         return ext
     if ext == "m4a":
         return "mp4"
+    return "webm"
+
+
+def infer_bedrock_audio_format(
+    audio_s3_key: str,
+    raw_bytes: bytes | None = None,
+) -> str:
+    """Infer Bedrock Converse `audio.format` from file extension or magic bytes."""
+    ext = Path(audio_s3_key).suffix.lower().lstrip(".")
+    if ext in SUPPORTED_BEDROCK_AUDIO_FORMATS:
+        return ext
+
+    if raw_bytes:
+        if len(raw_bytes) >= 12 and raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WAVE":
+            return "wav"
+        if raw_bytes.startswith(b"OggS"):
+            return "ogg"
+        if raw_bytes.startswith(b"\x1a\x45\xdf\xa3"):
+            return "webm"
+        if raw_bytes.startswith(b"fLaC"):
+            return "flac"
+        if len(raw_bytes) >= 8 and raw_bytes[4:8] == b"ftyp":
+            return "mp4"
+        if raw_bytes.startswith(b"ID3") or raw_bytes[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+            return "mp3"
+
     return "webm"
 
 
@@ -182,12 +236,109 @@ class AwsTranscribeSttService(SpeechToTextService):
             time.sleep(self._poll_interval)
 
 
+class BedrockAudioSttService(SpeechToTextService):
+    """Amazon Bedrock Converse audio STT adapter (e.g. `mistral.voxtral-small-24b-2507`).
+
+    Uses `bedrock-runtime.converse(...)` with an `audio` content block instead of
+    `transcribe:StartTranscriptionJob`, avoiding AWS Organization SCP restrictions
+    and eliminating async polling latency.
+    """
+
+    def __init__(
+        self,
+        app_settings: Settings | None = None,
+        media_loader: MediaLoader | None = None,
+        bedrock_runtime_client: Any | None = None,
+    ) -> None:
+        self._settings = app_settings or default_settings
+        self._media_loader = media_loader or MediaLoader(app_settings=self._settings)
+        self._client = bedrock_runtime_client
+
+    def _get_client(self) -> Any:
+        if self._client is None:
+            boto_cfg = BotocoreConfig(
+                read_timeout=self._settings.BEDROCK_TIMEOUT_SECONDS,
+                connect_timeout=min(10, self._settings.BEDROCK_TIMEOUT_SECONDS),
+                retries={"max_attempts": 2, "mode": "standard"},
+            )
+            self._client = boto3.client(
+                "bedrock-runtime",
+                region_name=self._settings.AWS_REGION,
+                config=boto_cfg,
+            )
+        return self._client
+
+    def transcribe(self, audio_s3_key: str) -> str:
+        cleaned = (audio_s3_key or "").strip()
+        if not cleaned:
+            return ""
+
+        audio_bytes = self._media_loader.load_bytes(cleaned)
+        if not audio_bytes:
+            raise SttTranscriptionError(
+                f"Audio asset '{cleaned}' could not be loaded for Bedrock audio transcription."
+            )
+
+        audio_format = infer_bedrock_audio_format(cleaned, audio_bytes)
+        client = self._get_client()
+
+        try:
+            response = client.converse(
+                modelId=self._settings.BEDROCK_AUDIO_MODEL_ID,
+                messages=[
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "audio": {
+                                    "format": audio_format,
+                                    "source": {"bytes": audio_bytes},
+                                }
+                            },
+                            {"text": BEDROCK_AUDIO_TRANSCRIBE_PROMPT},
+                        ],
+                    }
+                ],
+                inferenceConfig={
+                    "temperature": 0.0,
+                    "maxTokens": 600,
+                },
+            )
+        except Exception as exc:
+            raise SttTranscriptionError(
+                f"Bedrock Converse audio STT failed ({self._settings.BEDROCK_AUDIO_MODEL_ID}): {exc}"
+            ) from exc
+
+        output = response.get("output") or {}
+        message = output.get("message") or {}
+        content_blocks = message.get("content") or []
+        parts = [
+            block["text"].strip()
+            for block in content_blocks
+            if isinstance(block, dict) and isinstance(block.get("text"), str) and block["text"].strip()
+        ]
+        transcript = " ".join(parts).strip()
+        if not transcript:
+            raise SttTranscriptionError(
+                f"Bedrock Converse audio model '{self._settings.BEDROCK_AUDIO_MODEL_ID}' returned an empty transcript."
+            )
+        return transcript
+
+
 def create_stt_service(
     app_settings: Settings | None = None,
     transcribe_client: Any | None = None,
+    media_loader: MediaLoader | None = None,
+    bedrock_runtime_client: Any | None = None,
 ) -> SpeechToTextService:
-    """Factory selecting Amazon Transcribe or deterministic local fallback."""
+    """Factory selecting Bedrock Converse Audio, Amazon Transcribe, or local fallback."""
     cfg = app_settings or default_settings
+    if cfg.STT_MODE == "bedrock_audio":
+        return BedrockAudioSttService(
+            app_settings=cfg,
+            media_loader=media_loader,
+            bedrock_runtime_client=bedrock_runtime_client,
+        )
     if cfg.STT_MODE == "aws_transcribe":
         return AwsTranscribeSttService(
             app_settings=cfg,

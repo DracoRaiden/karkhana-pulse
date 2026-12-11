@@ -29,7 +29,9 @@ from agents.app.services.media_loader import MediaLoader, detect_image_format
 from agents.app.services.state_repo import LocalWorkshopStateRepo
 from agents.app.services.stt_service import (
     AwsTranscribeSttService,
+    BedrockAudioSttService,
     LocalFallbackSttService,
+    create_stt_service,
 )
 from contracts.schemas import (
     SYNTHETIC_PHONE_PATTERN,
@@ -190,7 +192,7 @@ def test_e2e_langgraph_pipeline_mocked_bedrock_zero_math_mutation(tmp_path: Path
     assert len(fake_boto.calls) == 2
 
     agent1_call = fake_boto.calls[0]
-    assert agent1_call["modelId"] == "us.amazon.nova-2-lite-v1:0"
+    assert agent1_call["modelId"] == "global.amazon.nova-2-lite-v1:0"
     assert agent1_call["inferenceConfig"]["temperature"] == pytest.approx(0.1)
     assert "additionalModelRequestFields" not in agent1_call
     agent1_content = agent1_call["messages"][0]["content"]
@@ -590,7 +592,9 @@ def test_local_media_upload_preview_security_and_health_metadata(tmp_path: Path)
         assert health["storageMode"] == "local"
         assert health["llmMode"] == "local_fallback"
         assert health["sttMode"] == "local_fallback"
-        assert health["bedrockModelId"] == "us.amazon.nova-2-lite-v1:0"
+        assert health["awsRegion"] == "ap-southeast-2"
+        assert health["bedrockModelId"] == "global.amazon.nova-2-lite-v1:0"
+        assert health["bedrockAudioModelId"] == "mistral.voxtral-small-24b-2507"
         assert health["isSyntheticData"] is True
 
         # Upload & preview round-trip via MediaLoader
@@ -623,3 +627,45 @@ def test_local_media_upload_preview_security_and_health_metadata(tmp_path: Path)
         assert bad_put.status_code in (400, 404)
         bad_get = client.get("/api/local-media/uploads/../../evil.jpg")
         assert bad_get.status_code in (400, 404)
+
+
+def test_stt_bedrock_audio_converse_voxtral(tmp_path: Path) -> None:
+    cfg = replace(
+        get_settings(),
+        AWS_REGION="ap-southeast-2",
+        STT_MODE="bedrock_audio",
+        BEDROCK_AUDIO_MODEL_ID="mistral.voxtral-small-24b-2507",
+        LOCAL_UPLOAD_DIR=tmp_path / "uploads",
+    )
+    loader = MediaLoader(app_settings=cfg)
+    webm_bytes = b"\x1a\x45\xdf\xa3synthetic-opus-audio"
+    m4a_bytes = b"\x00\x00\x00\x20ftypM4A synthetic-aac-audio"
+    loader.save_bytes("uploads/audio/voice_1.webm", webm_bytes, content_type="audio/webm")
+    loader.save_bytes("uploads/audio/voice_2.m4a", m4a_bytes, content_type="audio/mp4")
+
+    fake_bedrock = FakeBedrockRuntimeClient(
+        lambda idx, kwargs: _converse_response(
+            "Master Tariq ki machine jam ho gayi, Order 402 ke 15 pieces pe oil stain aa gaya"
+        )
+    )
+    stt = create_stt_service(
+        app_settings=cfg,
+        media_loader=loader,
+        bedrock_runtime_client=fake_bedrock,
+    )
+    assert isinstance(stt, BedrockAudioSttService)
+
+    t1 = stt.transcribe("uploads/audio/voice_1.webm")
+    assert "Order 402" in t1 and "oil stain" in t1
+    call1 = fake_bedrock.calls[0]
+    assert call1["modelId"] == "mistral.voxtral-small-24b-2507"
+    audio_block_1 = call1["messages"][0]["content"][0]["audio"]
+    assert audio_block_1["format"] == "webm"
+    assert audio_block_1["source"]["bytes"] == webm_bytes
+
+    t2 = stt.transcribe("uploads/audio/voice_2.m4a")
+    assert "Order 402" in t2
+    call2 = fake_bedrock.calls[1]
+    audio_block_2 = call2["messages"][0]["content"][0]["audio"]
+    assert audio_block_2["format"] == "m4a"
+    assert audio_block_2["source"]["bytes"] == m4a_bytes

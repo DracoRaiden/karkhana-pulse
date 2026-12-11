@@ -25,7 +25,7 @@ When a Juki machine oil seal leaks at 10:00 AM, staining 15 export polo shirts a
 | Pillar | What It Does | Key Engineering Guarantee |
 | --- | --- | --- |
 | **1. Day-0 Zero-Training Bootstrap** | Seeds a complete Digital Production Twin in <60s from an existing WhatsApp `.txt` export or a photo of a handwritten order register (*parchi*). | Extracts orders, *karigar* piece-rates, and raw material stock while enforcing `isSyntheticData: true` and synthetic `+92-300-0000XXX` phone normalization. |
-| **2. Multimodal Urdu & Vision QC** | Ingests Roman Urdu text, Urdu voice notes (`Amazon Transcribe ur-PK`), and fabric defect photos (`Amazon Bedrock Nova 2 Lite` Converse). | Classifies irreversible `SCRAP` (oil stains, tears, burns) vs. `REWORKABLE` (loose threads) and maps replacement fabric SKUs automatically. |
+| **2. Multimodal Urdu & Vision QC** | Ingests Roman Urdu text, Urdu voice notes (`Amazon Bedrock Converse Audio — mistral.voxtral-small-24b-2507`), and fabric defect photos (`Amazon Bedrock Converse — global.amazon.nova-2-lite-v1:0`). | Classifies irreversible `SCRAP` (oil stains, tears, burns) vs. `REWORKABLE` (loose threads) and maps replacement fabric SKUs automatically. |
 | **3. Deterministic Ripple-Effect Profit Shield** | Computes exact station throughput drops, ETA cascades across peer orders, cutoff breaches, raw-material shortfalls, and optimal slack-*karigar* reassignments. | **Zero LLM Math:** Pure-Python deterministic engines (`agents/app/engines/`) are the sole source of financial & schedule truth; Bedrock only extracts intake facts and polishes bilingual prose. |
 | **4. Fair *Karigar* Piece-Rate Ledger** | Automatically credits completed piece-rate batches to daily worker wages and generates one-click bilingual (Roman Urdu / English) WhatsApp pay slips. | **Zero Auto-Docking Guardrail:** Defect reports *never* auto-deduct from `accruedWagePkr`; disputed amounts isolate into `pendingReworkHoldPkr` for explicit owner HITL review. |
 | **5. Durable AWS Step Functions HITL** | Every risky operational action (overtime reassignment, supplier PO, buyer delay notice, wage review) pauses on `waitForTaskToken` until the owner clicks **Approve**, **Edit & Approve**, or **Reject**. | **Strict Token Isolation:** Server-side `taskToken` values live strictly in DynamoDB (`InternalApprovalRecord`) and are stripped via `.to_public()` before any HTTP or WebSocket response. |
@@ -48,9 +48,9 @@ flowchart LR
         Backend["FastAPI + LangGraph 1.x<br/>(AWS App Runner / Lambda)"]
     end
 
-    subgraph AI["Multimodal AI & Deterministic Core"]
-        Transcribe["Amazon Transcribe<br/>(ur-PK Urdu STT)"]
-        Bedrock["Amazon Bedrock<br/>(Nova 2 Lite Converse)<br/>Intake + Vision + Bilingual Comms"]
+    subgraph AI["Multimodal AI & Deterministic Core (ap-southeast-2)"]
+        Voxtral["Amazon Bedrock Audio STT<br/>(mistral.voxtral-small-24b-2507)<br/>Converse audio block"]
+        Bedrock["Amazon Bedrock<br/>(global.amazon.nova-2-lite-v1:0)<br/>Intake + Vision + Bilingual Comms"]
         Engines["Pure-Python Engines<br/>(Ripple + Profit Shield + Wages)<br/>Zero LLM Math"]
     end
 
@@ -62,8 +62,8 @@ flowchart LR
 
     Floor -- "1. Pre-signed PUT" --> S3
     Floor -- "2. POST /api/floor-event" --> APIGW --> Backend
-    Backend -- "Audio STT" --> Transcribe
-    Transcribe -. "Reads audio" .-> S3
+    Backend -- "Audio STT (Converse)" --> Voxtral
+    Voxtral -. "Reads audio bytes" .-> S3
     Backend -- "Multimodal Intake & Comms" --> Bedrock
     Bedrock -. "Defect photo bytes" .-> S3
     Backend --> Engines
@@ -111,8 +111,8 @@ flowchart LR
 
 | AWS Service | Role in Karkhana Pulse |
 | --- | --- |
-| **Amazon Bedrock (`us.amazon.nova-2-lite-v1:0`)** | Single multimodal Converse model handling messy Roman Urdu extraction, fabric defect Vision QC, Day-0 *parchi* OCR, and batched bilingual draft polishing with strict Pydantic JSON validation + 1-retry repair. |
-| **Amazon Transcribe (`ur-PK`)** | Transcribes noisy workshop Urdu voice notes directly from S3 into text for LangGraph intake. |
+| **Amazon Bedrock (`global.amazon.nova-2-lite-v1:0`)** | Single multimodal Converse model handling messy Roman Urdu extraction, fabric defect Vision QC, Day-0 *parchi* OCR, and batched bilingual draft polishing with strict Pydantic JSON validation + 1-retry repair. |
+| **Amazon Bedrock Audio (`mistral.voxtral-small-24b-2507`)** | Transcribes noisy workshop Urdu/Roman-Urdu voice notes directly via `bedrock-runtime` Converse `audio` blocks (`STT_MODE=bedrock_audio`)—zero polling latency and resilient to AWS Organization SCP restrictions on Transcribe. |
 | **Amazon S3** | Direct browser-to-S3 pre-signed `PUT` uploads for voice notes and defect photos, plus short-lived pre-signed `GET` preview URLs (keeps media bytes off API Gateway payloads). |
 | **Amazon DynamoDB + Streams** | Low-latency workshop state persistence across `Orders`, `WorkersStock`, `FloorEvents`, `PendingApprovals` (with isolated `taskToken`), and `WsConnections` for real-time WebSocket fan-out. |
 | **AWS Step Functions (`waitForTaskToken`)** | Durable, auditable pause/resume execution gate for every financial or buyer-facing action—survives hours between floor incident and owner sign-off with zero polling compute cost. |
@@ -189,7 +189,7 @@ Production packaging files are ready for zero-friction deployment:
 - **Optional Standard AWS Lambda ASGI Handler:** [`agents/lambda_handler.py`](agents/lambda_handler.py) (install `mangum>=0.19.0`, handler `agents.lambda_handler.handler`)
 - **Frontend Hosting (AWS Amplify Monorepo):** [`amplify.yml`](amplify.yml) (`appRoot: web`)
 
-Once AWS resources are provisioned and `.env` is configured (`STORAGE_MODE=aws`, `LLM_MODE=bedrock`, `STT_MODE=aws_transcribe`), verify live cloud cutover:
+Once AWS resources are provisioned and `.env` is configured (`AWS_REGION=ap-southeast-2`, `STORAGE_MODE=aws`, `LLM_MODE=bedrock`, `STT_MODE=bedrock_audio`), verify live cloud cutover:
 
 ```powershell
 # 1. Verify live Amazon Bedrock Nova 2 Lite (Text, Vision QC, Day-0 Bootstrap)

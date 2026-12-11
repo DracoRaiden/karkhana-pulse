@@ -125,7 +125,7 @@ def create_app(
     default_local_parser = DeterministicLocalParser()
     f_parser: FloorEventParser = floor_parser or default_local_parser
     loader = media_loader or MediaLoader(app_settings=cfg)
-    stt = stt_service or create_stt_service(app_settings=cfg)
+    stt = stt_service or create_stt_service(app_settings=cfg, media_loader=loader)
     bedrock = bedrock_client or BedrockClient(app_settings=cfg)
 
     intake = intake_agent or IntakeAgent(
@@ -209,7 +209,9 @@ def create_app(
             "storageMode": cfg.STORAGE_MODE,
             "llmMode": cfg.LLM_MODE,
             "sttMode": cfg.STT_MODE,
+            "awsRegion": cfg.AWS_REGION,
             "bedrockModelId": cfg.BEDROCK_MODEL_ID,
+            "bedrockAudioModelId": cfg.BEDROCK_AUDIO_MODEL_ID,
             "awsReady": is_aws_storage_ready(cfg),
             "isSyntheticData": True,
         }
