@@ -53,6 +53,7 @@ from agents.app.services.media_loader import (
 )
 from agents.app.services.rekognition_attendance import (
     clock_worker_with_selfie,
+    enroll_employee_with_photos,
     enroll_worker_face,
 )
 from agents.app.services.state_repo import (
@@ -523,19 +524,34 @@ def create_app(
     )
     async def enroll_attendance_face(req: AttendanceEnrollRequest) -> AttendanceEnrollResponse:
         snapshot = repo.get_snapshot()
-        worker = next(
-            (w for w in snapshot.workers if w.worker_id.upper() == req.worker_id.strip().upper()),
-            None,
-        )
-        if worker is None:
-            raise HTTPException(status_code=404, detail=f"Worker '{req.worker_id}' not found.")
 
-        image_bytes = loader.load_bytes(req.image_s3_key)
-        if not image_bytes:
-            raise HTTPException(status_code=400, detail="Could not load uploaded selfie image.")
+        # Gather 1..N photo keys (supports 3-photo registration and legacy single-photo)
+        keys = [k for k in (req.image_s3_keys or []) if k and k.strip()]
+        if not keys and req.image_s3_key:
+            keys = [req.image_s3_key.strip()]
+        if not keys:
+            raise HTTPException(
+                status_code=400,
+                detail="Please capture camera photos before enrolling the employee.",
+            )
+
+        photo_pairs: list[tuple[str, bytes]] = []
+        for idx, s3_key in enumerate(keys, start=1):
+            img_bytes = loader.load_bytes(s3_key)
+            if not img_bytes:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Could not load captured photo {idx} ({s3_key}).",
+                )
+            photo_pairs.append((s3_key, img_bytes))
 
         try:
-            face_id, collection_id = enroll_worker_face(worker, image_bytes, app_settings=cfg)
+            worker, face_ids, collection_id, metadata_s3_key = enroll_employee_with_photos(
+                req=req,
+                photo_pairs=photo_pairs,
+                snapshot=snapshot,
+                app_settings=cfg,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -546,7 +562,10 @@ def create_app(
         )
         return AttendanceEnrollResponse(
             worker=worker,
-            face_id=face_id,
+            face_id=face_ids[0],
+            face_ids=face_ids,
+            photos_indexed=len(face_ids),
+            metadata_s3_key=metadata_s3_key,
             rekognition_collection=collection_id,
             updated_state=updated_state,
         )

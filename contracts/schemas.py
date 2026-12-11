@@ -132,6 +132,9 @@ class Worker(CamelModel):
     # Phase 6: Selfie Attendance (AWS Rekognition + GPS) & Cash Advances
     face_enrolled: bool = False
     face_id: str | None = None
+    face_ids: list[str] = Field(default_factory=list)
+    enrolled_photo_s3_keys: list[str] = Field(default_factory=list)
+    enrolled_at_iso: str | None = None
     attendance_status: Literal["CLOCKED_OUT", "CLOCKED_IN"] = "CLOCKED_OUT"
     last_clock_in_iso: str | None = None
     last_clock_out_iso: str | None = None
@@ -340,13 +343,23 @@ class SupplierBillResponse(CamelModel):
 
 
 class AttendanceEnrollRequest(CamelModel):
-    worker_id: str
-    image_s3_key: str
+    worker_id: str | None = None
+    name: str | None = None
+    role: str = "Karigar"
+    station: ProductionStage = ProductionStage.STITCHING
+    piece_rate_pkr: int = Field(default=85, ge=0)
+    overtime_hourly_pkr: int = Field(default=400, ge=0)
+    phone_synthetic: str | None = None
+    image_s3_key: str | None = None
+    image_s3_keys: list[str] = Field(default_factory=list)
 
 
 class AttendanceEnrollResponse(CamelModel):
     worker: Worker
     face_id: str
+    face_ids: list[str] = Field(default_factory=list)
+    photos_indexed: int = Field(default=1, ge=1)
+    metadata_s3_key: str | None = None
     rekognition_collection: str
     updated_state: WorkshopStateSnapshot
 

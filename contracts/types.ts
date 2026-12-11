@@ -80,6 +80,9 @@ export interface Worker {
   phoneSynthetic: string;
   faceEnrolled?: boolean;
   faceId?: string | null;
+  faceIds?: string[];
+  enrolledPhotoS3Keys?: string[];
+  enrolledAtIso?: string | null;
   attendanceStatus?: "CLOCKED_OUT" | "CLOCKED_IN";
   lastClockInIso?: string | null;
   lastClockOutIso?: string | null;
@@ -277,13 +280,23 @@ export interface SupplierBillResponse {
 }
 
 export interface AttendanceEnrollRequest {
-  workerId: string;
-  imageS3Key: string;
+  workerId?: string | null;
+  name?: string | null;
+  role?: string;
+  station?: ProductionStage;
+  pieceRatePkr?: number;
+  overtimeHourlyPkr?: number;
+  phoneSynthetic?: string | null;
+  imageS3Key?: string | null;
+  imageS3Keys?: string[];
 }
 
 export interface AttendanceEnrollResponse {
   worker: Worker;
   faceId: string;
+  faceIds: string[];
+  photosIndexed: number;
+  metadataS3Key?: string | null;
   rekognitionCollection: string;
   updatedState: WorkshopStateSnapshot;
 }

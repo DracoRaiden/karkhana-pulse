@@ -103,3 +103,37 @@ def test_selfie_shift_clock_in_out_and_cash_advance(tmp_path: Path) -> None:
         assert adv_data["advance"]["amountPkr"] == 1500
         assert adv_data["worker"]["cashAdvancesPkr"] == 1500
         assert adv_data["netPayablePkr"] == adv_data["worker"]["accruedWagePkr"] - 1500
+
+
+def test_new_employee_three_photo_permanent_enrollment():
+    """Verify new employee creation with 3 camera photos and metadata persistence."""
+    app = create_app()
+    with TestClient(app) as client:
+        client.post("/api/reset-demo")
+        enroll_resp = client.post(
+            "/api/attendance/enroll",
+            json={
+                "name": "Usman Tariq",
+                "role": "Master Cutter",
+                "station": "CUTTING",
+                "pieceRatePkr": 95,
+                "overtimeHourlyPkr": 450,
+                "imageS3Keys": [
+                    "fixtures/media/oil_stain_polo.png",
+                    "fixtures/media/oil_stain_polo.png",
+                    "fixtures/media/oil_stain_polo.png",
+                ],
+            },
+        )
+        assert enroll_resp.status_code == 200, enroll_resp.text
+        data = enroll_resp.json()
+        assert data["photosIndexed"] == 3
+        assert len(data["faceIds"]) == 3
+        worker = data["worker"]
+        assert worker["name"] == "Usman Tariq"
+        assert worker["role"] == "Master Cutter"
+        assert worker["station"] == "CUTTING"
+        assert worker["faceEnrolled"] is True
+        assert len(worker["faceIds"]) == 3
+        assert len(worker["enrolledPhotoS3Keys"]) == 3
+        assert worker["enrolledAtIso"] is not None
