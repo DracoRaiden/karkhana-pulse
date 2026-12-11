@@ -49,21 +49,21 @@ const MODE_OPTIONS: readonly SegmentedOption<Mode>[] = [
 const CHAOS_CARDS = [
   {
     text: "Master Tariq: machine ruk gayi",
-    tag: "Unread 3h ago",
+    tag: "3 ghante late dekha",
     baseRotate: -2,
     offset: "sm:ml-0",
     tone: "border-[#FDE68A] bg-[#FEF3C7]/60 text-[#B45309]",
   },
   {
     text: "15 shirts pe stain lag gaya",
-    tag: "No fabric stock update",
+    tag: "Aur fabric kab aaye ga?",
     baseRotate: 1.35,
     offset: "sm:ml-6",
     tone: "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]",
   },
   {
-    text: "DHL pickup at 5 PM!",
-    tag: "Missed cutoff",
+    text: "Delivery gari 5 baje aani hai!",
+    tag: "Time nikal gaya",
     baseRotate: -1.1,
     offset: "sm:ml-2",
     tone: "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]",
@@ -74,21 +74,21 @@ const PROBLEM_METERS = [
   {
     metric: "-PKR 45,000",
     numericAmount: -45000,
-    label: "Late buyer penalty",
+    label: "Late delivery ka jurmana",
     fill: "88%",
     icon: AlertTriangle,
   },
   {
-    metric: "Fabric empty",
+    metric: "Kapra Khatam",
     numericAmount: null,
-    label: "Found out too late",
+    label: "Bohat late pata chala",
     fill: "14%",
     icon: Layers,
   },
   {
-    metric: "Wage fights",
+    metric: "Hisaab ka masla",
     numericAmount: null,
-    label: "No piece-rate proof",
+    label: "Pieces ka pakka record nahi",
     fill: "76%",
     icon: Wallet,
   },
@@ -98,22 +98,22 @@ const CALM_STEPS = [
   {
     num: "01",
     title: "Floor talks in Urdu",
-    caption: "Voice or photo",
-    chip: "Voxtral Audio",
+    caption: "Voice notes or photos",
+    chip: "WhatsApp Ready",
     icon: Mic,
   },
   {
     num: "02",
-    title: "AI does the math",
-    caption: "Delays, fabric & wages",
-    chip: "Bedrock Nova",
+    title: "AI tracks everything",
+    caption: "Orders, kapra & hisaab",
+    chip: "Live Auto-Check",
     icon: Calculator,
   },
   {
     num: "03",
-    title: "Owner taps Approve",
+    title: "Owner approves in 1 tap",
     caption: "Nothing moves without you",
-    chip: "Step Functions",
+    chip: "Owner Final Say",
     icon: ShieldCheck,
   },
 ] as const;
@@ -122,21 +122,21 @@ const SOLUTION_METERS = [
   {
     metric: "+PKR 43,320",
     numericAmount: 43320,
-    label: "Penalty prevented early",
+    label: "Jurmana waqt pe bach gaya",
     fill: "94%",
     icon: ShieldCheck,
   },
   {
-    metric: "Auto-PO drafted",
+    metric: "Restock Ready",
     numericAmount: null,
-    label: "Restock before stall",
+    label: "Kapra khatam hone se pehle order",
     fill: "86%",
     icon: Layers,
   },
   {
-    metric: "Fair pay slips",
+    metric: "Saaf Hisaab",
     numericAmount: null,
-    label: "Zero auto-deductions",
+    label: "Har piece ka pakka record",
     fill: "100%",
     icon: Wallet,
   },
@@ -312,8 +312,8 @@ export function BeforeAfterSection() {
                           }}
                           className="rounded-2xl border border-[#FECDD3] bg-[#FFF1F2] p-4"
                         >
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                            <div className="flex shrink-0 items-center gap-2.5">
                               <Icon className="h-5 w-5 shrink-0 text-[#BE123C]" />
                               <span className="font-mono text-lg font-extrabold text-[#BE123C] tabular-nums">
                                 {item.numericAmount !== null ? (
@@ -469,8 +469,8 @@ export function BeforeAfterSection() {
                           }}
                           className="rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] p-4"
                         >
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                            <div className="flex shrink-0 items-center gap-2.5">
                               <Icon className="h-5 w-5 shrink-0 text-[#065F46]" />
                               <span className="font-mono text-lg font-extrabold text-[#065F46] tabular-nums">
                                 {item.numericAmount !== null ? (

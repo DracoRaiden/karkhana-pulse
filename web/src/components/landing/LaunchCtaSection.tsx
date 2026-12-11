@@ -57,7 +57,14 @@ export function LaunchCtaSection() {
           <div className="relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
             {/* Left Headline & CTAs */}
             <div className="lg:col-span-8">
-              <h2 className="text-[32px] leading-tight font-extrabold tracking-tight text-white sm:text-[40px]">
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 font-mono text-sm font-semibold text-[#A7F3D0]">
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full bg-[#A7F3D0]"
+                />
+                <span>Powered by AWS</span>
+              </span>
+              <h2 className="mt-4 text-[32px] leading-tight font-extrabold tracking-tight text-white sm:text-[40px]">
                 Ready to run the live factory?
               </h2>
               <p className="mt-3 text-base leading-relaxed text-[#A7F3D0]">

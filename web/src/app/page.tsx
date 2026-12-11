@@ -1,7 +1,9 @@
 import React from "react";
 import { AmbientBackground } from "@/components/landing/AmbientBackground";
 import { LandingNav } from "@/components/landing/LandingNav";
-import { InteractiveHero } from "@/components/landing/InteractiveHero";
+import { HeroHeader } from "@/components/landing/HeroHeader";
+import { ProblemContextSection } from "@/components/landing/ProblemContextSection";
+import { InteractiveSandboxSection } from "@/components/landing/InteractiveSandboxSection";
 import { BeforeAfterSection } from "@/components/landing/BeforeAfterSection";
 import { InteractiveBentoSection } from "@/components/landing/InteractiveBentoSection";
 import { LaunchCtaSection } from "@/components/landing/LaunchCtaSection";
@@ -12,7 +14,9 @@ export default function LandingPage() {
       <AmbientBackground />
       <div className="relative z-10">
         <LandingNav />
-        <InteractiveHero />
+        <HeroHeader />
+        <ProblemContextSection />
+        <InteractiveSandboxSection />
         <BeforeAfterSection />
         <InteractiveBentoSection />
         <LaunchCtaSection />
