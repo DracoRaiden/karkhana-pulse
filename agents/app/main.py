@@ -4,6 +4,8 @@ Wire Contract:
     - All responses serialize in strict `camelCase` via `response_model_by_alias=True`.
     - `InternalApprovalRecord.task_token` is strictly isolated server-side and never
       appears in HTTP responses or WebSocket broadcasts.
+    - `POST /api/floor-event` executes the 5-node LangGraph 1.x workflow while
+      keeping Phase 1 pure-Python deterministic engines as the sole math truth.
 """
 
 from __future__ import annotations
@@ -14,20 +16,20 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from agents.app.config import Settings, settings as default_settings
-from agents.app.engines.profit_shield import generate_recovery_proposals
-from agents.app.engines.ripple_engine import (
-    apply_ripple_impact,
-    calculate_ripple_impact,
+from agents.app.graph.bootstrap_parser import BedrockBootstrapParser
+from agents.app.graph.intake_agent import IntakeAgent
+from agents.app.graph.recovery_agent import RecoveryCommsAgent
+from agents.app.graph.workflow import (
+    FloorWorkflowDeps,
+    compile_floor_workflow,
+    run_floor_workflow,
 )
-from agents.app.engines.wage_stock_engine import (
-    apply_defect_and_stock_deduction,
-    apply_production_progress,
-)
+from agents.app.services.bedrock_client import BedrockClient
 from agents.app.services.fallback_parser import (
     BootstrapParser,
     DeterministicLocalParser,
@@ -37,24 +39,32 @@ from agents.app.services.hitl_bridge import (
     ApprovalAlreadyResolvedError,
     ApprovalNotFoundError,
     ApprovalTokenMissingError,
+    HitlBridge,
     LocalHitlBridge,
+)
+from agents.app.services.media_loader import (
+    InvalidMediaKeyError,
+    MediaLoader,
+    guess_content_type,
+    sanitize_s3_key,
 )
 from agents.app.services.state_repo import (
     LocalWorkshopStateRepo,
     PKT,
     WorkshopStateRepo,
-    now_pkt_iso,
+)
+from agents.app.services.stt_service import (
+    SpeechToTextService,
+    create_stt_service,
 )
 from agents.app.services.ws_manager import ConnectionManager
 from contracts.schemas import (
-    ApprovalCard,
     ApprovalDecisionRequest,
     ApprovalDecisionResponse,
     BootstrapRequest,
     BootstrapResponse,
     FloorEventRequest,
     FloorEventResponse,
-    RippleImpact,
     UploadUrlRequest,
     UploadUrlResponse,
     WebSocketEventType,
@@ -62,7 +72,6 @@ from contracts.schemas import (
 )
 
 SAFE_FILENAME_RE = re.compile(r"[^a-zA-Z0-9._-]+")
-MAX_LOCAL_UPLOADS = 100
 
 
 def _sanitize_filename(filename: str) -> str:
@@ -76,23 +85,58 @@ def create_app(
     state_repo: WorkshopStateRepo | None = None,
     floor_parser: FloorEventParser | None = None,
     bootstrap_parser: BootstrapParser | None = None,
+    media_loader: MediaLoader | None = None,
+    stt_service: SpeechToTextService | None = None,
+    bedrock_client: BedrockClient | None = None,
+    intake_agent: IntakeAgent | None = None,
+    recovery_agent: RecoveryCommsAgent | None = None,
+    hitl_bridge: HitlBridge | None = None,
 ) -> FastAPI:
     """Create and configure the Karkhana Pulse FastAPI application."""
     cfg = app_settings or default_settings
     repo = state_repo or LocalWorkshopStateRepo(seed_file_path=cfg.SEED_FILE_PATH)
-    default_parser = DeterministicLocalParser()
-    f_parser: FloorEventParser = floor_parser or default_parser
-    b_parser: BootstrapParser = bootstrap_parser or default_parser
-    hitl_bridge = LocalHitlBridge(repo)
+    default_local_parser = DeterministicLocalParser()
+    f_parser: FloorEventParser = floor_parser or default_local_parser
+    loader = media_loader or MediaLoader(app_settings=cfg)
+    stt = stt_service or create_stt_service(app_settings=cfg)
+    bedrock = bedrock_client or BedrockClient(app_settings=cfg)
+
+    intake = intake_agent or IntakeAgent(
+        app_settings=cfg,
+        bedrock_client=bedrock,
+        fallback_parser=f_parser,
+    )
+    recovery = recovery_agent or RecoveryCommsAgent(
+        app_settings=cfg,
+        bedrock_client=bedrock,
+    )
+    b_parser: BootstrapParser = bootstrap_parser or BedrockBootstrapParser(
+        app_settings=cfg,
+        bedrock_client=bedrock,
+        media_loader=loader,
+        fallback_parser=default_local_parser,
+    )
+
+    bridge = hitl_bridge or LocalHitlBridge(repo)
     ws_manager = ConnectionManager()
-    local_uploads: dict[str, bytes] = {}
+
+    workflow_deps = FloorWorkflowDeps(
+        state_repo=repo,
+        hitl_bridge=bridge,
+        media_loader=loader,
+        stt_service=stt,
+        intake_agent=intake,
+        recovery_agent=recovery,
+        app_settings=cfg,
+    )
+    compiled_floor_graph = compile_floor_workflow(workflow_deps)
 
     api = FastAPI(
         title="Karkhana Pulse API",
-        version="1.0.0-phase1",
+        version="2.0.0-phase2",
         description=(
             "WhatsApp-native Digital Production Twin & AI Floor Manager "
-            "(Phase 1 Deterministic Engines & Local HITL Harness)"
+            "(Phase 2 LangGraph 1.x Multi-Agent Workflow + Bedrock Nova 2 Lite)"
         ),
     )
 
@@ -104,14 +148,20 @@ def create_app(
         allow_headers=["*"],
     )
 
-    # Expose components on app.state for clean testability and Phase 2 DI
+    # Expose components on app.state for clean testability and DI
     api.state.settings = cfg
     api.state.repo = repo
-    api.state.hitl_bridge = hitl_bridge
+    api.state.hitl_bridge = bridge
     api.state.ws_manager = ws_manager
+    api.state.media_loader = loader
+    api.state.stt_service = stt
+    api.state.bedrock_client = bedrock
     api.state.floor_parser = f_parser
+    api.state.intake_agent = intake
+    api.state.recovery_agent = recovery
     api.state.bootstrap_parser = b_parser
-    api.state.local_uploads = local_uploads
+    api.state.workflow_deps = workflow_deps
+    api.state.compiled_floor_graph = compiled_floor_graph
 
     # -----------------------------------------------------------------------
     # 1. Health Check
@@ -121,11 +171,14 @@ def create_app(
         return {
             "status": "ok",
             "storageMode": cfg.STORAGE_MODE,
+            "llmMode": cfg.LLM_MODE,
+            "sttMode": cfg.STT_MODE,
+            "bedrockModelId": cfg.BEDROCK_MODEL_ID,
             "isSyntheticData": True,
         }
 
     # -----------------------------------------------------------------------
-    # 2. Pre-Signed Upload URL (+ Local Dev Upload Receiver)
+    # 2. Pre-Signed Upload URL (+ Local Dev Upload Receiver & Preview)
     # -----------------------------------------------------------------------
     @api.post(
         "/api/upload-url",
@@ -136,7 +189,11 @@ def create_app(
         safe_name = _sanitize_filename(req.filename)
         date_stamp = datetime.now(PKT).strftime("%Y%m%d")
         s3_key = f"uploads/{req.media_type}/{date_stamp}-{uuid4().hex[:8]}-{safe_name}"
-        upload_url = f"{cfg.LOCAL_BASE_URL}/api/local-upload/{s3_key}"
+        upload_url = loader.create_presigned_put_url(
+            s3_key=s3_key,
+            content_type=req.content_type,
+            expires_in_seconds=300,
+        )
         return UploadUrlResponse(
             upload_url=upload_url,
             s3_key=s3_key,
@@ -145,20 +202,38 @@ def create_app(
 
     @api.put("/api/local-upload/{s3_key:path}")
     async def receive_local_upload(s3_key: str, request: Request) -> JSONResponse:
-        if ".." in s3_key or s3_key.startswith("/"):
-            raise HTTPException(status_code=400, detail="Invalid upload s3Key.")
+        try:
+            safe_key = sanitize_s3_key(s3_key)
+        except InvalidMediaKeyError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
         body = await request.body()
-        if len(local_uploads) >= MAX_LOCAL_UPLOADS:
-            oldest_key = next(iter(local_uploads))
-            local_uploads.pop(oldest_key, None)
-        local_uploads[s3_key] = body
+        content_type = request.headers.get("content-type")
+        loader.save_bytes(safe_key, body, content_type=content_type)
+        preview_url = loader.get_preview_url(safe_key)
         return JSONResponse(
             status_code=200,
             content={
                 "status": "uploaded",
-                "s3Key": s3_key,
+                "s3Key": safe_key,
                 "sizeBytes": len(body),
+                "previewUrl": preview_url,
             },
+        )
+
+    @api.get("/api/local-media/{s3_key:path}")
+    async def serve_local_media(s3_key: str) -> Response:
+        try:
+            safe_key = sanitize_s3_key(s3_key)
+        except InvalidMediaKeyError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        raw_bytes = loader.load_bytes(safe_key)
+        if raw_bytes is None:
+            raise HTTPException(status_code=404, detail="Media asset not found.")
+        return Response(
+            content=raw_bytes,
+            media_type=guess_content_type(safe_key, raw_bytes),
         )
 
     # -----------------------------------------------------------------------
@@ -196,7 +271,7 @@ def create_app(
         )
 
     # -----------------------------------------------------------------------
-    # 4. Floor Event Ingestion (Parser -> Engines -> Profit Shield -> HITL)
+    # 4. Floor Event Ingestion (5-Node LangGraph Workflow)
     # -----------------------------------------------------------------------
     @api.post(
         "/api/floor-event",
@@ -211,54 +286,16 @@ def create_app(
                 detail="Provide at least one of text, audioS3Key, or imageS3Key.",
             )
 
-        state = repo.get_snapshot()
-        parsed_event = f_parser.parse(req, state)
-
-        # Deterministic pure-Python engines
-        progress_res = apply_production_progress(state, parsed_event)
-        stock_res = apply_defect_and_stock_deduction(state, parsed_event)
-
-        computed_ripple = calculate_ripple_impact(
-            state,
-            parsed_event,
-            extra_scrap_cost_pkr=float(stock_res.scrap_material_cost_pkr),
+        result = run_floor_workflow(
+            req,
+            workflow_deps,
+            compiled_graph=compiled_floor_graph,
         )
 
-        has_disruption = (
-            parsed_event.machine_down
-            or parsed_event.worker_absent
-            or parsed_event.defect_assessment is not None
-            or computed_ripple.delay_hours > 0.0
-        )
-        ripple_impact: RippleImpact | None = computed_ripple if has_disruption else None
-        mutated_order_codes: set[str] = set()
-        if progress_res.credited_qty > 0 and progress_res.order_code:
-            mutated_order_codes.add(progress_res.order_code)
-        if stock_res.order_code and parsed_event.defect_assessment is not None:
-            mutated_order_codes.add(stock_res.order_code)
-        if ripple_impact is not None:
-            mutated_order_codes.update(apply_ripple_impact(state, ripple_impact))
-
-        # Generate HITL proposals for risky actions
-        proposals = generate_recovery_proposals(
-            state=state,
-            event=parsed_event,
-            ripple_impact=ripple_impact,
-            stock_result=stock_res,
-        )
-
-        # Persist event + mutated workshop snapshot
-        state.floor_events.append(parsed_event)
-        state.last_updated = now_pkt_iso()
-        repo.save_snapshot(state)
-
-        # Pause each risky proposal inside HITL bridge (server-only taskToken)
-        created_public_cards: list[ApprovalCard] = []
-        for proposal in proposals:
-            started = hitl_bridge.start_approval_workflow(proposal)
-            created_public_cards.append(started.to_public())
-
-        updated_state = repo.recompute_summary_metrics()
+        parsed_event = result.parsed_event
+        updated_state = result.updated_state
+        stock_res = result.stock_result
+        created_public_cards = result.created_approvals
 
         # Broadcast real-time camelCase WebSocket deltas
         await ws_manager.broadcast(
@@ -267,7 +304,7 @@ def create_app(
         )
 
         orders_by_code = {o.order_code: o for o in updated_state.orders}
-        for code in sorted(mutated_order_codes):
+        for code in result.mutated_order_codes:
             order_obj = orders_by_code.get(code)
             if order_obj is not None:
                 await ws_manager.broadcast(
@@ -286,16 +323,8 @@ def create_app(
                     stock_obj.model_dump(by_alias=True, mode="json"),
                 )
 
-        mutated_worker_ids: set[str] = set()
-        if progress_res.worker_id and (
-            progress_res.wage_delta_pkr > 0 or progress_res.worker_marked_absent
-        ):
-            mutated_worker_ids.add(progress_res.worker_id)
-        if stock_res.worker_id and stock_res.rework_hold_pkr > 0:
-            mutated_worker_ids.add(stock_res.worker_id)
-
         workers_by_id = {w.worker_id: w for w in updated_state.workers}
-        for wid in sorted(mutated_worker_ids):
+        for wid in result.mutated_worker_ids:
             worker_obj = workers_by_id.get(wid)
             if worker_obj is not None:
                 await ws_manager.broadcast(
@@ -309,12 +338,7 @@ def create_app(
                 public_card.model_dump(by_alias=True, mode="json"),
             )
 
-        return FloorEventResponse(
-            parsed_event=parsed_event,
-            ripple_impact=ripple_impact,
-            created_approvals=created_public_cards,
-            updated_state=updated_state,
-        )
+        return result.to_response()
 
     # -----------------------------------------------------------------------
     # 5. Full State Snapshot
@@ -340,7 +364,7 @@ def create_app(
         req: ApprovalDecisionRequest,
     ) -> ApprovalDecisionResponse:
         try:
-            public_card, updated_state, exec_res = hitl_bridge.resolve_approval_detailed(
+            public_card, updated_state, exec_res = bridge.resolve_approval_detailed(
                 approval_id, req
             )
         except ApprovalNotFoundError as exc:

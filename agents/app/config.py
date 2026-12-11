@@ -13,6 +13,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(REPO_ROOT / ".env", override=False)
 
 StorageMode = Literal["local", "aws"]
+LlmMode = Literal["local_fallback", "bedrock"]
+SttMode = Literal["local_fallback", "aws_transcribe"]
 
 
 def _parse_cors_origins(raw: str | None) -> list[str]:
@@ -26,6 +28,41 @@ def _parse_storage_mode(raw: str | None) -> StorageMode:
     if value == "aws":
         return "aws"
     return "local"
+
+
+def _parse_llm_mode(raw: str | None) -> LlmMode:
+    value = (raw or "local_fallback").strip().lower()
+    if value == "bedrock":
+        return "bedrock"
+    return "local_fallback"
+
+
+def _parse_stt_mode(raw: str | None) -> SttMode:
+    value = (raw or "local_fallback").strip().lower()
+    if value == "aws_transcribe":
+        return "aws_transcribe"
+    return "local_fallback"
+
+
+def _parse_bool(raw: str | None, default: bool) -> bool:
+    if raw is None or not raw.strip():
+        return default
+    value = raw.strip().lower()
+    if value in ("1", "true", "yes", "on"):
+        return True
+    if value in ("0", "false", "no", "off"):
+        return False
+    return default
+
+
+def _parse_int(raw: str | None, default: int) -> int:
+    if raw is None or not raw.strip():
+        return default
+    try:
+        parsed = int(raw.strip())
+        return parsed if parsed > 0 else default
+    except ValueError:
+        return default
 
 
 def _resolve_path(env_value: str | None, default_rel: Path) -> Path:
@@ -42,6 +79,8 @@ class Settings:
     """Typed application settings loaded from `.env` and environment variables."""
 
     STORAGE_MODE: StorageMode = "local"
+    LLM_MODE: LlmMode = "local_fallback"
+    STT_MODE: SttMode = "local_fallback"
     CORS_ORIGINS: list[str] = field(
         default_factory=lambda: ["http://localhost:3000", "http://127.0.0.1:3000"]
     )
@@ -58,11 +97,16 @@ class Settings:
             REPO_ROOT / "agents" / "fixtures" / "demo_scenarios.json"
         ).resolve()
     )
+    LOCAL_UPLOAD_DIR: Path = field(
+        default_factory=lambda: (REPO_ROOT / "agents" / ".local_uploads").resolve()
+    )
     LOCAL_BASE_URL: str = "http://localhost:8000"
 
-    # AWS placeholders matching .env.example (used in Phase 2+)
+    # AWS Bedrock / Transcribe / Infrastructure configuration
     AWS_REGION: str = "us-east-1"
     BEDROCK_MODEL_ID: str = "us.amazon.nova-2-lite-v1:0"
+    BEDROCK_TIMEOUT_SECONDS: int = 25
+    BEDROCK_FALLBACK_ON_ERROR: bool = True
     TRANSCRIBE_LANGUAGE_CODE: str = "ur-PK"
     S3_MEDIA_BUCKET: str = ""
     DDB_ORDERS_TABLE: str = ""
@@ -77,6 +121,8 @@ def get_settings() -> Settings:
     """Build Settings from the current environment."""
     return Settings(
         STORAGE_MODE=_parse_storage_mode(os.getenv("STORAGE_MODE")),
+        LLM_MODE=_parse_llm_mode(os.getenv("LLM_MODE")),
+        STT_MODE=_parse_stt_mode(os.getenv("STT_MODE")),
         CORS_ORIGINS=_parse_cors_origins(os.getenv("CORS_ORIGINS")),
         SEED_FILE_PATH=_resolve_path(
             os.getenv("SEED_FILE_PATH"),
@@ -90,9 +136,15 @@ def get_settings() -> Settings:
             os.getenv("DEMO_SCENARIOS_PATH"),
             Path("agents") / "fixtures" / "demo_scenarios.json",
         ),
+        LOCAL_UPLOAD_DIR=_resolve_path(
+            os.getenv("LOCAL_UPLOAD_DIR"),
+            Path("agents") / ".local_uploads",
+        ),
         LOCAL_BASE_URL=os.getenv("LOCAL_BASE_URL", "http://localhost:8000").rstrip("/"),
         AWS_REGION=os.getenv("AWS_REGION", "us-east-1"),
         BEDROCK_MODEL_ID=os.getenv("BEDROCK_MODEL_ID", "us.amazon.nova-2-lite-v1:0"),
+        BEDROCK_TIMEOUT_SECONDS=_parse_int(os.getenv("BEDROCK_TIMEOUT_SECONDS"), 25),
+        BEDROCK_FALLBACK_ON_ERROR=_parse_bool(os.getenv("BEDROCK_FALLBACK_ON_ERROR"), True),
         TRANSCRIBE_LANGUAGE_CODE=os.getenv("TRANSCRIBE_LANGUAGE_CODE", "ur-PK"),
         S3_MEDIA_BUCKET=os.getenv("S3_MEDIA_BUCKET", ""),
         DDB_ORDERS_TABLE=os.getenv("DDB_ORDERS_TABLE", ""),

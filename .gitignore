@@ -37,6 +37,7 @@ infra/samconfig.toml
 
 # Local runtime state / uploads
 .local_state/
+agents/.local_uploads/
 tmp/
 
 # OS & Editors
