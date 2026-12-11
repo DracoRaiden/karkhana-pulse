@@ -43,12 +43,12 @@ const ACTION_TYPE_META: Record<
   }
 > = {
   OVERTIME_REASSIGN: {
-    label: "Overtime Rescue",
+    label: "Overtime Plan",
     badgeClass: "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]",
     icon: Users,
   },
   SUPPLIER_PO: {
-    label: "Fabric Restock PO",
+    label: "Restock Required",
     badgeClass: "border-[#FDE68A] bg-[#FEF3C7] text-[#B45309]",
     icon: PackagePlus,
   },
@@ -58,7 +58,7 @@ const ACTION_TYPE_META: Record<
     icon: Mail,
   },
   WORKER_WAGE_REVIEW: {
-    label: "Fair Wage Review",
+    label: "Karigar Pay Review",
     badgeClass: "border-[#E2DFD7] bg-[#F7F6F2] text-[#374151]",
     icon: Wallet,
   },
@@ -356,7 +356,7 @@ export function ApprovalCardItem({
                 className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 text-base font-semibold text-[#047857]"
               >
                 <CheckCircle2 className="h-5 w-5" />
-                <span>Approved · Resuming workflow…</span>
+                <span>Approved · Updating workshop…</span>
               </motion.div>
             ) : (
               <motion.div

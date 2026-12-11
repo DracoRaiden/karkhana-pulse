@@ -173,7 +173,7 @@ export function SelfieAttendanceCard({
           resolve(coords);
         },
         () => {
-          setGpsStatus("GPS permission skipped (continuing with Rekognition)");
+          setGpsStatus("GPS permission skipped (continuing with selfie check)");
           resolve(gpsCoords);
         },
         { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 },
@@ -779,7 +779,7 @@ export function SelfieAttendanceCard({
           <div className="mt-2.5 flex flex-wrap gap-2 text-xs font-mono">
             <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[#065F46]">
               <UserCheck className="h-3.5 w-3.5" />
-              Rekognition Match: {lastClock.log.faceConfidence.toFixed(1)}%
+              Face Match: {lastClock.log.faceConfidence.toFixed(1)}%
             </span>
             {lastClock.log.shiftHours > 0 && (
               <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[#065F46]">

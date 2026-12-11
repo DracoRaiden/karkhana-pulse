@@ -30,18 +30,18 @@ const formatInt = (v: number) => `${Math.round(v)}`;
 type BootstrapMode = "sample" | "chat" | "parchi";
 
 const EXTRACTION_STEPS = [
-  "Reading unstructured workshop history",
-  "Extracting orders, karigars & stock",
-  "Seeding Digital Production Twin",
+  "Reading WhatsApp messages & register notes",
+  "Organizing orders, karigars & inventory",
+  "Updating Management Board",
 ] as const;
 
-const SAMPLE_CHAT_SNIPPET = `[12/17/26, 09:02:11] Haji Faisal (Owner - Synthetic): Assalam o Alaikum team! Al-Faisal Stitching & Export Workshop (Synthetic Data) ka naya production week shuru ho gaya hai.
+const SAMPLE_CHAT_SNIPPET = `[12/17/26, 09:02:11] Haji Faisal (Management - Synthetic): Assalam o Alaikum team! Al-Faisal Stitching & Export Workshop (Synthetic Data) ka naya production week shuru ho gaya hai.
 [12/17/26, 09:05:44] Master Tariq: Stitching Line 1 par ORD-402 (Nordic Wear Co. Synthetic - 200 Navy Cotton Polo Shirts) full speed par hai. Air-cargo deadline kal subah 4:00 AM hai.
-[12/17/26, 09:07:18] Haji Faisal (Owner - Synthetic): Yaad rakhna ORD-402 pe 45,000 PKR late penalty clause hai. Tariq sahab aap ka piece rate 210 PKR aur overtime 500/hr fix hai.
+[12/17/26, 09:07:18] Haji Faisal (Management - Synthetic): Yaad rakhna ORD-402 pe 45,000 PKR late penalty clause hai. Tariq sahab aap ka piece rate 210 PKR aur overtime 500/hr fix hai.
 [12/17/26, 09:14:30] Bilal: Line 2 par ORD-401 (Alpine Outfitters Ltd. - 160 Cotton Fleece Hoodies 320 GSM) stitch kar raha hoon. 120 complete hain.
 [12/17/26, 10:02:45] Storekeeper (Synthetic): MAT-01 Cotton Pique Fabric — Navy: 26.0 meters bacha hai (reorder threshold 20.0m, cost 650 PKR/m).
 [12/18/26, 09:15:00] Master Tariq: ORD-402 Nordic Wear polos ke 28 pieces subah complete ho gaye, total 145 done.
-[12/18/26, 10:00:00] Karkhana Pulse AI: 6 active orders, 8 karigars, 5 material SKUs tracked (43 lines parsed).`;
+[12/18/26, 10:00:00] Karkhana Pulse AI: 6 active orders, 8 karigars, 5 inventory items tracked (43 lines organized).`;
 
 interface BootstrapPanelProps {
   currentOrdersCount: number;
@@ -193,8 +193,8 @@ export function BootstrapPanel({
       const detail =
         err instanceof ApiError
           ? err.detail
-          : "Could not bootstrap Digital Production Twin.";
-      onError("Day-0 Bootstrap failed", detail);
+          : "Could not organize workshop data.";
+      onError("Import failed", detail);
     } finally {
       setIsRunning(false);
     }
@@ -208,16 +208,16 @@ export function BootstrapPanel({
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-1 text-sm font-semibold text-[#065F46]">
               <Sparkles className="h-4 w-4" />
-              <span>Day-0 Zero-Training Onboarding</span>
+              <span>Quick WhatsApp Setup</span>
             </div>
             <h2 className="mt-3 text-xl font-bold tracking-tight text-[#111827] sm:text-2xl">
-              Seed Your Digital Production Twin in 60 Seconds
+              Start from Old WhatsApp Chats or a Register Photo
             </h2>
             <p className="mt-2 max-w-2xl text-base leading-relaxed text-[#374151]">
-              No spreadsheets or ERP migration required. Feed an existing
-              factory WhatsApp group chat export or snap a handwritten order
-              register (<em>parchi</em>) — Karkhana Pulse extracts active
-              orders, karigar piece-rates, and raw material stock automatically.
+              Skip typing everything again. Drop your existing workshop WhatsApp
+              group chat or snap a handwritten order register (<em>parchi</em>)
+              — Karkhana Pulse organizes your active orders, karigar pay rates,
+              and fabric inventory automatically.
             </p>
           </div>
 
@@ -327,7 +327,7 @@ export function BootstrapPanel({
             <div className="min-w-0">
               <p className="truncate text-base font-bold">Parchi Photo</p>
               <p className="truncate text-sm text-[#4B5563]">
-                Bedrock Vision OCR
+                Register Photo Scan
               </p>
             </div>
           </button>
@@ -375,13 +375,7 @@ export function BootstrapPanel({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-[#4B5563]">
-                Calls{" "}
-                <code className="rounded bg-[#EFECE4] px-2 py-0.5 font-mono text-[#111827]">
-                  POST /api/bootstrap
-                </code>
-              </p>
+            <div className="flex flex-wrap items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={runBootstrap}
@@ -395,8 +389,8 @@ export function BootstrapPanel({
                 )}
                 <span>
                   {isRunning
-                    ? "Extracting Twin…"
-                    : "Bootstrap from Sample WhatsApp Export"}
+                    ? "Organizing Chats…"
+                    : "Organize Sample WhatsApp Chats"}
                 </span>
               </button>
             </div>
@@ -502,7 +496,9 @@ export function BootstrapPanel({
                   <UploadCloud className="h-5 w-5" />
                 )}
                 <span>
-                  {isRunning ? "Extracting Twin…" : "Extract & Seed Workshop"}
+                  {isRunning
+                    ? "Organizing Chats…"
+                    : "Organize Chats & Load Workshop"}
                 </span>
               </button>
             </div>
@@ -552,8 +548,8 @@ export function BootstrapPanel({
                   tap to open camera
                 </p>
                 <p className="mt-1 text-sm text-[#4B5563]">
-                  Uploads via pre-signed URL → parses Urdu/English line items →
-                  seeds Production Twin
+                  Reads Urdu &amp; English line items and updates your orders
+                  and fabric inventory automatically
                 </p>
               </div>
             ) : (
@@ -610,8 +606,8 @@ export function BootstrapPanel({
                 )}
                 <span>
                   {isRunning
-                    ? "Uploading & Reading Register…"
-                    : "Upload & Seed from Parchi Photo"}
+                    ? "Scanning Register…"
+                    : "Scan & Load Parchi Photo"}
                 </span>
               </button>
             </div>
@@ -627,7 +623,7 @@ export function BootstrapPanel({
           >
             <div className="flex items-center gap-2.5 text-base font-bold text-[#065F46]">
               <Loader2 className="h-5 w-5 animate-spin" />
-              <span>Day-0 Extraction Pipeline Running…</span>
+              <span>Organizing Workshop Records…</span>
             </div>
             <ol className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {EXTRACTION_STEPS.map((label, idx) => {
@@ -682,14 +678,14 @@ export function BootstrapPanel({
               </span>
               <div>
                 <p className="text-sm font-bold uppercase tracking-wider text-[#065F46]">
-                  Digital Production Twin Seeded
+                  Workshop Organized &amp; Ready
                 </p>
                 <h3 className="mt-0.5 text-xl font-bold text-[#111827]">
                   {result.state.workshopName}
                 </h3>
                 <p className="mt-1 text-base text-[#374151]">
-                  Structured orders, piece-rate worker ledger, and fabric stock
-                  thresholds are now live.
+                  Active orders, karigar pay (hisaab), and fabric inventory
+                  alerts are now live.
                 </p>
               </div>
             </div>
@@ -699,21 +695,21 @@ export function BootstrapPanel({
               onClick={onViewTwin}
               className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#065F46] px-5 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#047857] cursor-pointer"
             >
-              <span>View Live Production Twin</span>
+              <span>Open Management Board</span>
               <ArrowRight className="h-5 w-5" />
             </button>
           </div>
 
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-[#A7F3D0] bg-white p-4">
-              <p className="text-sm font-medium text-[#4B5563]">Orders Seeded</p>
+              <p className="text-sm font-medium text-[#4B5563]">Orders Loaded</p>
               <p className="mt-1 font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
                 <AnimatedNumber value={result.ordersSeeded} format={formatInt} />
               </p>
             </div>
             <div className="rounded-xl border border-[#A7F3D0] bg-white p-4">
               <p className="text-sm font-medium text-[#4B5563]">
-                Karigars Seeded
+                Karigars Loaded
               </p>
               <p className="mt-1 font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
                 <AnimatedNumber value={result.workersSeeded} format={formatInt} />
@@ -721,7 +717,7 @@ export function BootstrapPanel({
             </div>
             <div className="rounded-xl border border-[#A7F3D0] bg-white p-4">
               <p className="text-sm font-medium text-[#4B5563]">
-                Stock SKUs Seeded
+                Inventory Items
               </p>
               <p className="mt-1 font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
                 <AnimatedNumber value={result.stockSeeded} format={formatInt} />

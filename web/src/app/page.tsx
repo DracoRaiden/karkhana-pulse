@@ -10,7 +10,7 @@ import { LaunchCtaSection } from "@/components/landing/LaunchCtaSection";
 
 export default function LandingPage() {
   return (
-    <div className="relative min-h-[100dvh] overflow-x-clip bg-[#F7F6F2] text-[#111827]">
+    <div className="relative min-h-[100dvh] overflow-x-clip bg-transparent text-[#111827]">
       <AmbientBackground />
       <div className="relative z-10">
         <LandingNav />

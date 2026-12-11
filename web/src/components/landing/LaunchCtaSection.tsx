@@ -20,7 +20,7 @@ export function LaunchCtaSection() {
   }, []);
 
   return (
-    <section className="relative flex min-h-[100dvh] flex-col justify-between overflow-x-clip bg-[#F7F6F2]/85 pt-28 pb-12 sm:pt-36 sm:pb-14 lg:pt-44 lg:pb-16">
+    <section className="relative flex min-h-[100dvh] flex-col justify-between overflow-x-clip bg-[#F7F6F2]/60 pt-28 pb-12 sm:pt-36 sm:pb-14 lg:pt-44 lg:pb-16">
       <LandingBackdrop variant="cta" />
       <div className="relative z-10 mx-auto flex w-full max-w-[1200px] flex-1 flex-col justify-between px-4 sm:px-6 lg:px-8">
         {/* Scroll-Triggered Scale/Reveal Entrance CTA Container */}

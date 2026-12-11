@@ -10,7 +10,7 @@ export function HeroHeader() {
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <section className="relative flex min-h-[calc(100dvh-4.5rem)] flex-col justify-center overflow-x-clip border-b border-[#E2DFD7] bg-[#F7F6F2]/80 py-20 sm:py-28">
+    <section className="relative flex min-h-[calc(100dvh-4.5rem)] flex-col justify-center overflow-x-clip border-b border-[#E2DFD7] bg-[#F7F6F2]/55 py-20 sm:py-28">
       <LandingBackdrop variant="hero" />
       <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl text-center">

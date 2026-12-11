@@ -126,7 +126,7 @@ export function KarigarWagesStockPanel({
     () => [
       {
         value: "wages",
-        label: "Karigar Wages",
+        label: "Karigar Pay (Hisaab)",
         badge:
           metrics.totalPendingHolds > 0 ? (
             <span
@@ -138,7 +138,7 @@ export function KarigarWagesStockPanel({
       },
       {
         value: "stock",
-        label: "Material Stock",
+        label: "Inventory",
         badge:
           metrics.lowStockCount > 0 ? (
             <span
@@ -162,12 +162,12 @@ export function KarigarWagesStockPanel({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-[#111827]">
-            Wages &amp; Stock
+            Wages &amp; Inventory
           </h1>
           <p className="mt-1.5 text-base text-[#374151]">
             {subTab === "wages"
-              ? "Piece-rate earnings update automatically. Rework holds are never auto-deducted."
-              : "Live fabric and trim levels with automatic scrap deductions and reorder alerts."}
+              ? "Counts every stitched piece automatically. Mistakes never cut pay without management review."
+              : "Live fabric and trim inventory with automatic scrap deductions and restock alerts."}
           </p>
         </div>
 
@@ -176,7 +176,7 @@ export function KarigarWagesStockPanel({
           value={subTab}
           onChange={setSubTab}
           layoutId="owner-wages-stock-subtab"
-          ariaLabel="Wages and stock views"
+          ariaLabel="Karigar pay and inventory views"
           className="self-start sm:self-auto"
           buttonClassName="min-h-11 px-4 text-sm font-semibold sm:text-base"
         />
@@ -239,7 +239,7 @@ export function KarigarWagesStockPanel({
                 }`}
               >
                 {metrics.totalPendingHolds > 0
-                  ? "Held for review — earned wages untouched"
+                  ? "Waiting for management review — earned pay stays safe"
                   : "No pending rework holds"}
               </p>
             </div>
@@ -326,8 +326,8 @@ export function KarigarWagesStockPanel({
                             >
                               <AlertTriangle className="h-4 w-4 shrink-0 text-[#B45309]" />
                               <span>
-                                {formatPkr(worker.pendingReworkHoldPkr)} · Hold —
-                                Not Deducted
+                                {formatPkr(worker.pendingReworkHoldPkr)} ·
+                                Waiting for Review · Pay Safe
                               </span>
                               <ArrowUpRight className="h-4 w-4 shrink-0" />
                             </button>
@@ -428,8 +428,8 @@ export function KarigarWagesStockPanel({
                         <span className="inline-flex items-center gap-2">
                           <AlertTriangle className="h-4 w-4 shrink-0 text-[#B45309]" />
                           <span>
-                            {formatPkr(worker.pendingReworkHoldPkr)} · Hold —
-                            Not Deducted
+                            {formatPkr(worker.pendingReworkHoldPkr)} · Waiting
+                            for Review · Pay Safe
                           </span>
                         </span>
                         <ArrowUpRight className="h-4 w-4 shrink-0" />
@@ -510,12 +510,12 @@ export function KarigarWagesStockPanel({
                         {isLow ? (
                           <span className="inline-flex items-center gap-1 rounded-full border border-[#FECDD3] bg-white px-2.5 py-0.5 text-sm font-bold text-[#BE123C]">
                             <AlertTriangle className="h-3.5 w-3.5" />
-                            <span>Low Stock</span>
+                            <span>Restock Required</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-sm font-semibold text-[#047857]">
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            <span>Healthy</span>
+                            <span>Stock OK</span>
                           </span>
                         )}
                       </div>
@@ -591,7 +591,7 @@ export function KarigarWagesStockPanel({
                     className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#BE123C] px-4 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#9F1239] cursor-pointer"
                   >
                     <PackagePlus className="h-5 w-5" />
-                    <span>Review Restock PO</span>
+                    <span>Request Restock</span>
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 )}

@@ -594,9 +594,10 @@ export function FloorMasterClient() {
         const res = await fetch(scenario.samplePhotoPath);
         if (res.ok) {
           const blob = await res.blob();
-          const contentType = blob.type || "image/png";
+          const contentType = blob.type || "image/jpeg";
           const filename =
-            scenario.samplePhotoPath.split("/").pop() || "oil_stain_polo.png";
+            scenario.samplePhotoPath.split("/").pop() ||
+            "stained-polo-shirt.jpg";
           const presigned = await requestUploadUrl({
             filename,
             contentType,
@@ -651,7 +652,7 @@ export function FloorMasterClient() {
   const isBusy = submitting || uploadingImage || uploadingAudio;
 
   return (
-    <div className="flex h-[100dvh] w-full flex-col items-center overflow-hidden bg-[#F7F6F2] md:justify-center md:px-4 md:py-6">
+    <div className="flex h-[100dvh] w-full flex-col items-center overflow-hidden bg-transparent md:justify-center md:px-4 md:py-6">
       {/* Edge-to-edge native height on mobile (< md), clean max-w-xl card on desktop */}
       <div className="flex h-full w-full flex-col overflow-hidden bg-white md:h-[min(860px,calc(100dvh-3rem))] md:max-w-xl md:rounded-3xl md:border md:border-[#E2DFD7] md:shadow-xl md:shadow-[#111827]/8">
         {/* 1. Minimal Slim Header (56px) */}

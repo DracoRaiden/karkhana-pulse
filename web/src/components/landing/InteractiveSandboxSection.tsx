@@ -357,7 +357,7 @@ export function InteractiveSandboxSection() {
     <section
       id="try-it"
       ref={stageSectionRef}
-      className="relative scroll-mt-18 flex min-h-[100dvh] flex-col justify-center overflow-x-clip border-b border-[#E2DFD7] bg-white/90 py-24 sm:py-32 lg:py-36"
+      className="relative scroll-mt-18 flex min-h-[100dvh] flex-col justify-center overflow-x-clip border-b border-[#E2DFD7] bg-white/75 py-24 sm:py-32 lg:py-36"
     >
       {/* Preloaded real recorded Urdu voice note */}
       <audio

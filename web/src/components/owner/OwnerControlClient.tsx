@@ -54,7 +54,7 @@ const PANEL_TITLES: Record<OwnerPanel, string> = {
   orders: "Orders",
   approvals: "Approvals",
   "daily-chat": "Daily Chat",
-  "wages-stock": "Wages & Stock",
+  "wages-stock": "Wages & Inventory",
   setup: "Setup",
 };
 
@@ -144,9 +144,10 @@ export function OwnerControlClient() {
           const res = await fetch(scenario.samplePhotoPath);
           if (res.ok) {
             const blob = await res.blob();
-            const contentType = blob.type || "image/png";
+            const contentType = blob.type || "image/jpeg";
             const filename =
-              scenario.samplePhotoPath.split("/").pop() || "oil_stain_polo.png";
+              scenario.samplePhotoPath.split("/").pop() ||
+              "stained-polo-shirt.jpg";
             const presigned = await requestUploadUrl({
               filename,
               contentType,
@@ -303,7 +304,7 @@ export function OwnerControlClient() {
     },
     {
       id: "wages-stock",
-      label: "Wages & Stock",
+      label: "Wages & Inventory",
       mobileLabel: "Wages",
       icon: Wallet,
     },
@@ -315,7 +316,7 @@ export function OwnerControlClient() {
   const pendingCount = pendingApprovals.length;
 
   return (
-    <div className="flex min-h-[100dvh] w-full bg-[#F7F6F2] text-[#111827]">
+    <div className="flex min-h-[100dvh] w-full bg-transparent text-[#111827]">
       {/* DESKTOP FIXED LEFT SIDEBAR (248px, lg+) */}
       <aside className="hidden w-[248px] shrink-0 flex-col border-r border-[#E2DFD7] bg-white lg:sticky lg:top-0 lg:flex lg:h-[100dvh]">
         {/* Brand */}
