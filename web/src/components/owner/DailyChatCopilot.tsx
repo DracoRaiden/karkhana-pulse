@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
   CheckCircle2,
@@ -8,10 +8,14 @@ import {
   ExternalLink,
   Loader2,
   MessageCircle,
+  Mic,
   Send,
   Sparkles,
+  Square,
   TrendingUp,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import type {
@@ -21,7 +25,13 @@ import type {
   WhatsAppActionPayload,
   WorkshopStateSnapshot,
 } from "@/types/contracts";
-import { ApiError, commitDailyChat, parseDailyChat } from "@/lib/api";
+import {
+  ApiError,
+  commitDailyChat,
+  parseDailyChat,
+  requestUploadUrl,
+  uploadFileToPresignedUrl,
+} from "@/lib/api";
 import { formatPkr } from "@/lib/format";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
@@ -35,6 +45,9 @@ interface ChatTurn {
   id: string;
   role: "owner" | "copilot";
   text: string;
+  spokenText?: string | null;
+  modelUsed?: string | null;
+  isVoice?: boolean;
   proposal?: DailyChatProposal | null;
   proposalStatus?: "PENDING" | "CONFIRMED" | "CANCELLED";
   whatsappActions?: WhatsAppActionPayload[];
@@ -42,12 +55,13 @@ interface ChatTurn {
 }
 
 const QUICK_PROMPTS = [
+  "Give today's complete summary",
   "What is my true net profit today?",
+  "Aaj ka mukammal khulasa batao",
   "Who owes me the most?",
+  "Which materials are low or had price jumps?",
   "Sold 40 polo shirts to Al-Rehman Exports on credit for 48,000",
-  "Paid 3,500 for generator diesel",
-  "Gave Bilal 1,500 advance",
-  "Show worker payroll & pay slips",
+  "Bilal ko 1,500 peshgi di",
 ];
 
 const ENTRY_TYPE_LABELS: Record<string, string> = {
@@ -64,8 +78,18 @@ export function DailyChatCopilot({
   onToast,
 }: DailyChatCopilotProps) {
   const [input, setInput] = useState("");
+  const [language, setLanguage] = useState<"auto" | "en" | "roman_urdu">("auto");
+  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [speakingTurnId, setSpeakingTurnId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [committingId, setCommittingId] = useState<string | null>(null);
+
+  // Voice recording (Bedrock Voxtral STT)
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSec, setRecordingSec] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<number | null>(null);
 
   // Inline Edit state for a pending proposal
   const [editingTurnId, setEditingTurnId] = useState<string | null>(null);
@@ -78,15 +102,54 @@ export function DailyChatCopilot({
       id: "welcome-1",
       role: "copilot",
       text:
-        "Assalam-o-Alaikum! I'm your Daily Chat Co-Pilot.\n" +
-        "Type credit sales, expenses, or worker advances in English or Roman Urdu — I will ALWAYS show a summary with Confirm / Edit / Cancel before touching your books.\n" +
-        'Or ask me: "What is my true net profit today?" or "Who owes me the most?"',
+        "Assalam-o-Alaikum! I'm your English / Roman Urdu Voice & Chat Co-Pilot.\n" +
+        "Tap the Mic or type credit sales, expenses, or worker advances — I will ALWAYS show a summary with Confirm / Edit / Cancel before touching your books.\n" +
+        'Try asking: "What is my true net profit today?" or "Aaj ka net munafa kitna hai?"',
+      spokenText:
+        "Assalam o Alaikum! Main aap ka Karkhana Pulse Voice Co-Pilot hoon. Aap English ya Roman Urdu mein bol ya likh kar sales, kharchay, ya peshgi record kar sakte hain.",
       timestamp: "Live",
     },
   ]);
 
   const receivables: ClientReceivable[] = state.clientReceivables ?? [];
   const ledger: LedgerEntry[] = state.ledgerEntries ?? [];
+
+  const stopSpeech = useCallback(() => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingTurnId(null);
+  }, []);
+
+  const speakText = useCallback(
+    (text: string, turnId: string) => {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1.02;
+      utterance.pitch = 1.0;
+      const voices = window.speechSynthesis.getVoices();
+      const preferred =
+        voices.find((v) => /en-PK|en-IN|ur-PK/i.test(v.lang)) ||
+        voices.find((v) => /en-GB|en-US/i.test(v.lang));
+      if (preferred) utterance.voice = preferred;
+      utterance.onend = () => setSpeakingTurnId(null);
+      utterance.onerror = () => setSpeakingTurnId(null);
+      setSpeakingTurnId(turnId);
+      window.speechSynthesis.speak(utterance);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+      if (timerRef.current) window.clearInterval(timerRef.current);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
+    };
+  }, [stopSpeech]);
 
   const sendPrompt = async (promptText: string) => {
     const trimmed = promptText.trim();
@@ -105,17 +168,31 @@ export function DailyChatCopilot({
     setTurns((prev) => [...prev, ownerTurn]);
     setSending(true);
     try {
-      const res = await parseDailyChat({ text: trimmed });
+      const recentHistory = turns
+        .filter((t) => t.id !== "welcome-1")
+        .slice(-8)
+        .map((t) => ({ role: t.role, text: t.text }));
+      const res = await parseDailyChat({
+        text: trimmed,
+        language,
+        history: recentHistory,
+      });
+      const botId = `bot-${Date.now()}`;
       const botTurn: ChatTurn = {
-        id: `bot-${Date.now()}`,
+        id: botId,
         role: "copilot",
         text: res.replyText,
+        spokenText: res.spokenText ?? res.replyText,
+        modelUsed: res.modelUsed ?? null,
         proposal: res.proposal ?? null,
         proposalStatus: res.proposal ? "PENDING" : undefined,
         whatsappActions: res.whatsappActions ?? [],
         timestamp: nowLabel,
       };
       setTurns((prev) => [...prev, botTurn]);
+      if (autoSpeak && (res.spokenText || res.replyText)) {
+        speakText(res.spokenText || res.replyText, botId);
+      }
     } catch (err) {
       onToast(
         "Co-Pilot could not parse message",
@@ -124,6 +201,130 @@ export function DailyChatCopilot({
       );
     } finally {
       setSending(false);
+    }
+  };
+
+  const sendVoiceBlob = async (blob: Blob) => {
+    setSending(true);
+    const nowLabel = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    try {
+      const filename = `copilot_voice_${Date.now()}.webm`;
+      const contentType = blob.type || "audio/webm";
+      const file = new File([blob], filename, { type: contentType });
+      const presigned = await requestUploadUrl({
+        filename,
+        contentType,
+        mediaType: "audio",
+      });
+      await uploadFileToPresignedUrl(presigned.uploadUrl, file, contentType);
+
+      const recentHistory = turns
+        .filter((t) => t.id !== "welcome-1")
+        .slice(-8)
+        .map((t) => ({ role: t.role, text: t.text }));
+      const res = await parseDailyChat({
+        audioS3Key: presigned.s3Key,
+        language,
+        history: recentHistory,
+      });
+
+      const ownerTurn: ChatTurn = {
+        id: `owner-voice-${Date.now()}`,
+        role: "owner",
+        text: res.transcript || "(Voice message transcribed)",
+        isVoice: true,
+        timestamp: nowLabel,
+      };
+      const botId = `bot-voice-${Date.now() + 1}`;
+      const botTurn: ChatTurn = {
+        id: botId,
+        role: "copilot",
+        text: res.replyText,
+        spokenText: res.spokenText ?? res.replyText,
+        modelUsed: res.modelUsed ?? null,
+        proposal: res.proposal ?? null,
+        proposalStatus: res.proposal ? "PENDING" : undefined,
+        whatsappActions: res.whatsappActions ?? [],
+        timestamp: nowLabel,
+      };
+      setTurns((prev) => [...prev, ownerTurn, botTurn]);
+      if (autoSpeak && (res.spokenText || res.replyText)) {
+        speakText(res.spokenText || res.replyText, botId);
+      }
+    } catch (err) {
+      onToast(
+        "Voice transcription failed",
+        err instanceof ApiError
+          ? err.detail
+          : "Could not process voice note. Check microphone permissions.",
+        "error",
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const toggleVoiceRecording = async () => {
+    if (isRecording) {
+      if (timerRef.current) {
+        window.clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      setIsRecording(false);
+      setRecordingSec(0);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
+      return;
+    }
+
+    stopSpeech();
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia
+    ) {
+      onToast(
+        "Microphone unavailable",
+        "Your browser does not support audio recording here.",
+        "error",
+      );
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : "audio/webm";
+      const recorder = new MediaRecorder(stream, { mimeType });
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        for (const track of stream.getTracks()) track.stop();
+        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
+        if (audioBlob.size > 0) {
+          void sendVoiceBlob(audioBlob);
+        }
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+      setRecordingSec(0);
+      timerRef.current = window.setInterval(() => {
+        setRecordingSec((s) => s + 1);
+      }, 1000);
+    } catch (err) {
+      onToast(
+        "Microphone permission denied",
+        err instanceof Error ? err.message : "Allow microphone access to speak to Co-Pilot.",
+        "error",
+      );
     }
   };
 
@@ -137,11 +338,15 @@ export function DailyChatCopilot({
 
   const handleConfirmProposal = async (turn: ChatTurn, useEdits: boolean) => {
     if (!turn.proposal) return;
-    const finalParty = useEdits ? editParty.trim() || turn.proposal.partyName : turn.proposal.partyName;
+    const finalParty = useEdits
+      ? editParty.trim() || turn.proposal.partyName
+      : turn.proposal.partyName;
     const finalAmount = useEdits
       ? Math.max(1, Number.parseInt(editAmount, 10) || turn.proposal.amountPkr)
       : turn.proposal.amountPkr;
-    const finalNote = useEdits ? editNote.trim() : turn.proposal.itemSummary || turn.proposal.note;
+    const finalNote = useEdits
+      ? editNote.trim()
+      : turn.proposal.itemSummary || turn.proposal.note;
 
     setCommittingId(turn.id);
     try {
@@ -160,14 +365,16 @@ export function DailyChatCopilot({
       onStateUpdated(res.updatedState);
       setEditingTurnId(null);
 
+      const commitId = `commit-${Date.now()}`;
       setTurns((prev) => [
         ...prev.map((t) =>
           t.id === turn.id ? { ...t, proposalStatus: "CONFIRMED" as const } : t,
         ),
         {
-          id: `commit-${Date.now()}`,
+          id: commitId,
           role: "copilot",
           text: res.replyText,
+          spokenText: res.replyText,
           whatsappActions: res.whatsappActions,
           timestamp: new Date().toLocaleTimeString([], {
             hour: "2-digit",
@@ -175,6 +382,10 @@ export function DailyChatCopilot({
           }),
         },
       ]);
+
+      if (autoSpeak) {
+        speakText(res.replyText, commitId);
+      }
 
       onToast(
         "Saved to Workshop Books",
@@ -214,7 +425,7 @@ export function DailyChatCopilot({
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-      {/* LEFT: WHATSAPP-STYLE DAILY CHAT CO-PILOT */}
+      {/* LEFT: WHATSAPP-STYLE VOICE & CHAT CO-PILOT */}
       <section className="flex flex-col overflow-hidden rounded-2xl border border-[#E2DFD7] bg-white shadow-2xs xl:col-span-8">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFECE4] bg-[#065F46] px-5 py-3.5 text-white">
           <div className="flex items-center gap-2.5">
@@ -223,16 +434,61 @@ export function DailyChatCopilot({
             </span>
             <div>
               <h2 className="text-base font-bold leading-tight">
-                Daily Chat Co-Pilot &amp; WhatsApp Actions
+                Daily Voice &amp; Chat Co-Pilot
               </h2>
               <p className="text-xs text-[#D1FAE5]">
-                Confirm / Edit / Cancel before saving · Zero book corruption
+                English / Roman Urdu Voice · Confirm / Edit / Cancel before saving
               </p>
             </div>
           </div>
-          <span className="rounded-full bg-white/15 px-3 py-1 font-mono text-xs font-semibold">
-            Net Today: {formatPkr(trueNetProfit)}
-          </span>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Language Mode Selector */}
+            <div className="inline-flex rounded-lg bg-white/15 p-0.5 text-[11px] font-bold">
+              {(
+                [
+                  { id: "auto", label: "Auto" },
+                  { id: "en", label: "EN" },
+                  { id: "roman_urdu", label: "Roman Urdu" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setLanguage(opt.id)}
+                  className={`rounded-md px-2 py-1 transition-colors cursor-pointer ${
+                    language === opt.id
+                      ? "bg-white text-[#065F46]"
+                      : "text-white/85 hover:text-white"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Auto-Speak Voice Reply Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                if (autoSpeak) stopSpeech();
+                setAutoSpeak((v) => !v);
+              }}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                autoSpeak
+                  ? "bg-[#A7F3D0] text-[#065F46]"
+                  : "bg-white/15 text-white/85 hover:bg-white/25"
+              }`}
+              title="Toggle spoken voice replies"
+            >
+              {autoSpeak ? (
+                <Volume2 className="h-3.5 w-3.5" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" />
+              )}
+              <span>{autoSpeak ? "Voice ON" : "Voice OFF"}</span>
+            </button>
+          </div>
         </div>
 
         {/* Quick-Tap Chips */}
@@ -255,6 +511,7 @@ export function DailyChatCopilot({
           {turns.map((turn) => {
             const isOwner = turn.role === "owner";
             const isEditing = editingTurnId === turn.id;
+            const isSpeakingThis = speakingTurnId === turn.id;
             return (
               <div
                 key={turn.id}
@@ -267,6 +524,12 @@ export function DailyChatCopilot({
                       : "border border-[#E2DFD7] bg-white text-[#111827] rounded-bl-sm"
                   }`}
                 >
+                  {turn.isVoice && (
+                    <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-[#065F46]/10 px-2 py-0.5 text-[10px] font-bold text-[#065F46]">
+                      <Mic className="h-3 w-3" />
+                      Voice Transcribed (Bedrock Voxtral)
+                    </span>
+                  )}
                   <p className="leading-relaxed">{turn.text}</p>
 
                   {/* Structured Confirm / Edit / Cancel Proposal Card */}
@@ -408,9 +671,39 @@ export function DailyChatCopilot({
                     </div>
                   )}
 
-                  <span className="mt-1.5 block text-right text-[10px] text-[#6B7280]">
-                    {turn.timestamp}
-                  </span>
+                  <div className="mt-1.5 flex items-center justify-between gap-3">
+                    {!isOwner ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          isSpeakingThis
+                            ? stopSpeech()
+                            : speakText(turn.spokenText || turn.text, turn.id)
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#065F46] hover:underline cursor-pointer"
+                      >
+                        {isSpeakingThis ? (
+                          <>
+                            <Square className="h-3 w-3 fill-current" />
+                            Stop Voice
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="h-3 w-3" />
+                            Listen
+                          </>
+                        )}
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                    <span className="text-[10px] text-[#6B7280]">
+                      {turn.modelUsed && !isOwner
+                        ? `${turn.modelUsed.replace("mistral.mistral-large-3-675b-instruct", "Mistral Large 3").replace("qwen.qwen3-235b-a22b-2507-v1:0", "Qwen3 235B")} · `
+                        : ""}
+                      {turn.timestamp}
+                    </span>
+                  </div>
                 </div>
               </div>
             );
@@ -418,12 +711,12 @@ export function DailyChatCopilot({
           {sending && (
             <div className="flex items-center gap-2 text-xs text-[#6B7280]">
               <Loader2 className="h-4 w-4 animate-spin text-[#065F46]" />
-              <span>Co-Pilot analyzing your message…</span>
+              <span>Voice Co-Pilot processing in English / Roman Urdu…</span>
             </div>
           )}
         </div>
 
-        {/* Chat Input Bar */}
+        {/* Chat + Voice Input Bar */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -431,16 +724,45 @@ export function DailyChatCopilot({
           }}
           className="flex items-center gap-2 border-t border-[#EFECE4] bg-white p-3"
         >
+          <button
+            type="button"
+            disabled={sending}
+            onClick={() => void toggleVoiceRecording()}
+            className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 text-sm font-bold shadow-2xs transition-colors cursor-pointer disabled:opacity-50 ${
+              isRecording
+                ? "animate-pulse bg-[#DC2626] text-white hover:bg-[#B91C1C]"
+                : "border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46] hover:bg-[#D1FAE5]"
+            }`}
+            title="Speak in English or Roman Urdu"
+          >
+            {isRecording ? (
+              <>
+                <Square className="h-4 w-4 fill-current" />
+                <span className="font-mono text-xs">{recordingSec}s · Send</span>
+              </>
+            ) : (
+              <>
+                <Mic className="h-4 w-4" />
+                <span className="hidden sm:inline">Speak</span>
+              </>
+            )}
+          </button>
+
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder='Type a sale, expense, advance, or question (e.g. "Who owes me the most?")…'
-            className="h-11 flex-1 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 text-sm text-[#111827] focus:border-[#065F46] focus:bg-white focus:outline-none"
+            placeholder={
+              isRecording
+                ? "Listening in English / Roman Urdu… tap red button to send"
+                : 'Speak or type (e.g. "Aaj ka net munafa kitna hai?" or "Who owes me the most?")…'
+            }
+            disabled={isRecording}
+            className="h-11 flex-1 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 text-sm text-[#111827] focus:border-[#065F46] focus:bg-white focus:outline-none disabled:opacity-60"
           />
           <button
             type="submit"
-            disabled={sending || !input.trim()}
+            disabled={sending || isRecording || !input.trim()}
             className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white shadow-2xs hover:bg-[#047857] disabled:opacity-50 cursor-pointer"
           >
             <Send className="h-4 w-4" />
@@ -514,6 +836,9 @@ export function DailyChatCopilot({
               <TrendingUp className="h-4 w-4 text-[#065F46]" />
               Confirmed Ledger Today ({ledger.length})
             </h3>
+            <span className="font-mono text-xs font-bold text-[#065F46]">
+              Net {formatPkr(trueNetProfit)}
+            </span>
           </div>
           <div className="mt-2.5 divide-y divide-[#F1EFE9] max-h-64 overflow-y-auto">
             {ledger.slice(0, 8).map((entry) => {

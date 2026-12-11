@@ -390,13 +390,24 @@ export interface CashAdvanceResponse {
   updatedState: WorkshopStateSnapshot;
 }
 
-export interface DailyChatParseRequest {
+export interface DailyChatTurn {
+  role: "owner" | "copilot";
   text: string;
+}
+
+export interface DailyChatParseRequest {
+  text?: string | null;
+  audioS3Key?: string | null;
+  language?: "auto" | "en" | "roman_urdu";
+  history?: DailyChatTurn[];
 }
 
 export interface DailyChatParseResponse {
   intent: "PROPOSAL" | "QA_ANSWER";
+  transcript?: string | null;
   replyText: string;
+  spokenText?: string | null;
+  modelUsed?: string | null;
   proposal?: DailyChatProposal | null;
   whatsappActions: WhatsAppActionPayload[];
   metrics: Record<string, unknown>;

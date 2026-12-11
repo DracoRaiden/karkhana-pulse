@@ -388,6 +388,9 @@ class KarkhanaCoreStack(Stack):
                 resources=[
                     "arn:aws:bedrock:*::foundation-model/amazon.nova-*",
                     "arn:aws:bedrock:*::foundation-model/mistral.voxtral-*",
+                    "arn:aws:bedrock:*::foundation-model/mistral.mistral-large-*",
+                    "arn:aws:bedrock:*::foundation-model/qwen.qwen3-*",
+                    "arn:aws:bedrock:*::foundation-model/deepseek.*",
                     f"arn:aws:bedrock:*:{self.account}:inference-profile/*amazon.nova-*",
                 ],
             )
@@ -612,6 +615,7 @@ class KarkhanaCoreStack(Stack):
                 "LLM_MODE": "bedrock",
                 "STT_MODE": "bedrock_audio",
                 "BEDROCK_MODEL_ID": "global.amazon.nova-2-lite-v1:0",
+                "BEDROCK_COPILOT_MODEL_ID": "mistral.mistral-large-3-675b-instruct",
                 "BEDROCK_AUDIO_MODEL_ID": "mistral.voxtral-small-24b-2507",
                 "BEDROCK_STT_MODEL_ID": "mistral.voxtral-small-24b-2507",
                 "BEDROCK_TIMEOUT_SECONDS": "24",
@@ -666,6 +670,9 @@ class KarkhanaCoreStack(Stack):
                 resources=[
                     "arn:aws:bedrock:*::foundation-model/amazon.nova-*",
                     "arn:aws:bedrock:*::foundation-model/mistral.voxtral-*",
+                    "arn:aws:bedrock:*::foundation-model/mistral.mistral-large-*",
+                    "arn:aws:bedrock:*::foundation-model/qwen.qwen3-*",
+                    "arn:aws:bedrock:*::foundation-model/deepseek.*",
                     f"arn:aws:bedrock:*:{self.account}:inference-profile/*amazon.nova-*",
                 ],
             )
