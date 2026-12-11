@@ -447,10 +447,16 @@ class CashAdvanceResponse(CamelModel):
     updated_state: WorkshopStateSnapshot
 
 
+class DailyChatTurn(CamelModel):
+    role: Literal["owner", "copilot"]
+    text: str
+
+
 class DailyChatParseRequest(CamelModel):
     text: str | None = None
     audio_s3_key: str | None = None
     language: Literal["auto", "en", "roman_urdu"] = "auto"
+    history: list[DailyChatTurn] = Field(default_factory=list)
 
 
 class DailyChatParseResponse(CamelModel):
@@ -458,6 +464,7 @@ class DailyChatParseResponse(CamelModel):
     transcript: str | None = None
     reply_text: str
     spoken_text: str | None = None
+    model_used: str | None = None
     proposal: DailyChatProposal | None = None
     whatsapp_actions: list[WhatsAppActionPayload] = Field(default_factory=list)
     metrics: dict[str, Any] = Field(default_factory=dict)

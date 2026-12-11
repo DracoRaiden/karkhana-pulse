@@ -46,6 +46,7 @@ interface ChatTurn {
   role: "owner" | "copilot";
   text: string;
   spokenText?: string | null;
+  modelUsed?: string | null;
   isVoice?: boolean;
   proposal?: DailyChatProposal | null;
   proposalStatus?: "PENDING" | "CONFIRMED" | "CANCELLED";
@@ -54,11 +55,12 @@ interface ChatTurn {
 }
 
 const QUICK_PROMPTS = [
+  "Give today's complete summary",
   "What is my true net profit today?",
-  "Aaj ka net munafa kitna hai?",
+  "Aaj ka mukammal khulasa batao",
   "Who owes me the most?",
+  "Which materials are low or had price jumps?",
   "Sold 40 polo shirts to Al-Rehman Exports on credit for 48,000",
-  "Paid 3,500 for generator diesel",
   "Bilal ko 1,500 peshgi di",
 ];
 
@@ -166,13 +168,22 @@ export function DailyChatCopilot({
     setTurns((prev) => [...prev, ownerTurn]);
     setSending(true);
     try {
-      const res = await parseDailyChat({ text: trimmed, language });
+      const recentHistory = turns
+        .filter((t) => t.id !== "welcome-1")
+        .slice(-8)
+        .map((t) => ({ role: t.role, text: t.text }));
+      const res = await parseDailyChat({
+        text: trimmed,
+        language,
+        history: recentHistory,
+      });
       const botId = `bot-${Date.now()}`;
       const botTurn: ChatTurn = {
         id: botId,
         role: "copilot",
         text: res.replyText,
         spokenText: res.spokenText ?? res.replyText,
+        modelUsed: res.modelUsed ?? null,
         proposal: res.proposal ?? null,
         proposalStatus: res.proposal ? "PENDING" : undefined,
         whatsappActions: res.whatsappActions ?? [],
@@ -210,9 +221,14 @@ export function DailyChatCopilot({
       });
       await uploadFileToPresignedUrl(presigned.uploadUrl, file, contentType);
 
+      const recentHistory = turns
+        .filter((t) => t.id !== "welcome-1")
+        .slice(-8)
+        .map((t) => ({ role: t.role, text: t.text }));
       const res = await parseDailyChat({
         audioS3Key: presigned.s3Key,
         language,
+        history: recentHistory,
       });
 
       const ownerTurn: ChatTurn = {
@@ -228,6 +244,7 @@ export function DailyChatCopilot({
         role: "copilot",
         text: res.replyText,
         spokenText: res.spokenText ?? res.replyText,
+        modelUsed: res.modelUsed ?? null,
         proposal: res.proposal ?? null,
         proposalStatus: res.proposal ? "PENDING" : undefined,
         whatsappActions: res.whatsappActions ?? [],
@@ -680,7 +697,12 @@ export function DailyChatCopilot({
                     ) : (
                       <span />
                     )}
-                    <span className="text-[10px] text-[#6B7280]">{turn.timestamp}</span>
+                    <span className="text-[10px] text-[#6B7280]">
+                      {turn.modelUsed && !isOwner
+                        ? `${turn.modelUsed.replace("mistral.mistral-large-3-675b-instruct", "Mistral Large 3").replace("qwen.qwen3-235b-a22b-2507-v1:0", "Qwen3 235B")} · `
+                        : ""}
+                      {turn.timestamp}
+                    </span>
                   </div>
                 </div>
               </div>

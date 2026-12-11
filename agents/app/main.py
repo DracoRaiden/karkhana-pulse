@@ -675,6 +675,7 @@ def create_app(
                 bedrock_client=bedrock,
                 language=req.language,
                 transcript=transcript,
+                history=req.history,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
