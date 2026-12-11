@@ -1,0 +1,26 @@
+# AWS Amplify Hosting Build Specification (Monorepo — Next.js App Router)
+#
+# Configure these environment variables in AWS Amplify Console -> Environment variables:
+#   NEXT_PUBLIC_API_URL=https://<your-api-gateway-or-apprunner-domain>
+#   NEXT_PUBLIC_WS_URL=wss://<your-ws-api-gateway-or-apprunner-domain>/ws/live
+#
+# Note: Connect repository root in Amplify Hosting; Amplify uses `appRoot: web`.
+version: 1
+applications:
+  - appRoot: web
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - npm ci
+        build:
+          commands:
+            - npm run build
+      artifacts:
+        baseDirectory: .next
+        files:
+          - '**/*'
+      cache:
+        paths:
+          - node_modules/**/*
+          - .next/cache/**/*

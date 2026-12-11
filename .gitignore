@@ -37,6 +37,7 @@ infra/samconfig.toml
 
 # Local runtime state / uploads / E-drive local toolchain
 .local_state/
+agents/.local_uploads/
 .tools/
 tmp/
 
