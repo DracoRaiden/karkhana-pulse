@@ -9,6 +9,7 @@ import { ScrollProgressBar } from "@/components/motion/ScrollProgressBar";
 import { MagneticButton } from "@/components/motion/MagneticButton";
 
 const NAV_LINKS = [
+  { href: "#problem", label: "The Problem" },
   { href: "#try-it", label: "Try It" },
   { href: "#before-after", label: "Before / After" },
   { href: "#features", label: "Features" },

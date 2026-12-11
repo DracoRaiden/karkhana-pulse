@@ -9,18 +9,22 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   Layers,
-  Lock,
+  Minus,
   Package,
+  Plus,
   RotateCcw,
   ScanLine,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   User,
   Wallet,
   X,
+  ZoomIn,
 } from "lucide-react";
 import { formatPkr } from "@/lib/format";
 import { LandingBackdrop } from "@/components/landing/LandingBackdrop";
+import { ImageLightboxModal } from "@/components/shared/ImageLightboxModal";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import {
   AnimatedSegmentedControl,
@@ -31,25 +35,25 @@ import { SpotlightTiltCard } from "@/components/motion/SpotlightTiltCard";
 import { StaggerGrid, StaggerItem } from "@/components/motion/StaggerGrid";
 
 const RAW_WHATSAPP_LINES = [
-  "ORD-402 200 polo Nordic",
-  "Tariq stitching",
-  "26m navy cloth",
+  "Nordic ke 200 polo shirts ka order aa gaya (ORD-402)",
+  "Master Tariq stitching line sambhal rahe hain",
+  "Store mein 26 meter navy kapra bacha hai",
 ] as const;
 
 const STRUCTURED_PILLS = [
   {
     kind: "Order",
-    value: "ORD-402 · 200 Polos",
+    value: "ORD-402 (200 Polos)",
     icon: Package,
   },
   {
     kind: "Karigar",
-    value: "Master Tariq · Stitching",
+    value: "Master Tariq",
     icon: User,
   },
   {
     kind: "Stock",
-    value: "MAT-01 · 26m Navy",
+    value: "26m Navy Kapra",
     icon: Layers,
   },
 ] as const;
@@ -59,18 +63,22 @@ const GATE_LANG_OPTIONS: readonly SegmentedOption<"en" | "ur">[] = [
   { value: "ur", label: "Roman Urdu" },
 ];
 
+const PRESET_QUANTITIES = [2, 6, 15] as const;
+
 const formatMeters = (v: number) => `${v.toFixed(2)}m`;
 
 export function InteractiveBentoSection() {
   const prefersReducedMotion = useReducedMotion();
 
-  // Card 1: Day-0 WhatsApp Setup
+  // Card 1: Start from Old WhatsApp Chats
   const [chatParsed, setChatParsed] = useState(false);
 
-  // Card 2: Photo Defect & Stock Check
+  // Card 2: Photo Defect & Stock Check (Real photo + Lightbox + 3-tier Anti-Fraud)
   const [scanPhase, setScanPhase] = useState<"idle" | "scanning" | "scanned">(
     "idle",
   );
+  const [affectedQty, setAffectedQty] = useState<number>(15);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const scanTimerRef = useRef<number | null>(null);
 
   // Card 3: Fair Karigar Pay Ledger
@@ -115,11 +123,20 @@ export function InteractiveBentoSection() {
     });
   };
 
-  const fabricMeters = scanPhase === "scanned" ? 14.75 : 26;
+  const clampQty = (raw: number) => Math.max(1, Math.min(30, Math.round(raw)));
+
+  const clothNeeded = affectedQty * 0.75;
+  const remainingCloth = Math.max(0, 26.0 - clothNeeded);
+  const reviewHoldPkr = Math.round(affectedQty * 210 * 0.5);
+  const needsRestock = remainingCloth < 20;
+
+  const fabricMeters = scanPhase === "scanned" ? remainingCloth : 26;
   const fabricWidth = Math.round((fabricMeters / 40) * 100);
 
-  const trackProgress =
-    gateDecision === "paused" ? 0.5 : 1;
+  const antiFraudTier: "small" | "medium" | "bulk" =
+    affectedQty <= 3 ? "small" : affectedQty <= 8 ? "medium" : "bulk";
+
+  const trackProgress = gateDecision === "paused" ? 0.5 : 1;
   const trackColor =
     gateDecision === "approved"
       ? "#065F46"
@@ -128,10 +145,11 @@ export function InteractiveBentoSection() {
         : "#B45309";
 
   return (
-    <section
-      id="features"
-      className="relative scroll-mt-18 flex min-h-[100dvh] flex-col justify-center overflow-x-clip border-b border-[#E2DFD7] bg-white/90 py-28 sm:py-36 lg:py-44"
-    >
+    <>
+      <section
+        id="features"
+        className="relative scroll-mt-18 flex min-h-[100dvh] flex-col justify-center overflow-x-clip border-b border-[#E2DFD7] bg-white/90 py-28 sm:py-36 lg:py-44"
+      >
       <LandingBackdrop variant="bento" />
       <div className="relative z-10 mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8">
         <RevealSection className="mx-auto max-w-2xl text-center">
@@ -155,16 +173,16 @@ export function InteractiveBentoSection() {
                   <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]">
                     <FileSpreadsheet className="h-5 w-5" />
                   </span>
-                  <span className="rounded-full border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1 font-mono text-sm font-semibold text-[#374151]">
-                    Bedrock Nova
+                  <span className="rounded-full border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1 text-sm font-semibold text-[#374151]">
+                    Quick Setup
                   </span>
                 </div>
 
                 <h3 className="mt-4 text-xl font-bold tracking-tight text-[#111827]">
-                  Day-0 WhatsApp Setup
+                  Start from Old WhatsApp Chats
                 </h3>
                 <p className="mt-1 text-base text-[#374151]">
-                  Upload old chats. Skip manual data entry.
+                  Drop your existing group chat. Skip typing everything again.
                 </p>
 
                 {/* Interactive Toy: popLayout morph */}
@@ -189,7 +207,7 @@ export function InteractiveBentoSection() {
                             }
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ delay: idx * 0.04, duration: 0.2 }}
-                            className="rounded-xl border border-[#E2DFD7] bg-white px-3.5 py-2.5 font-mono text-sm text-[#374151]"
+                            className="rounded-xl border border-[#E2DFD7] bg-white px-3.5 py-2.5 text-sm font-medium text-[#374151]"
                           >
                             &ldquo;{line}&rdquo;
                           </motion.div>
@@ -223,7 +241,7 @@ export function InteractiveBentoSection() {
                                 damping: 24,
                                 delay: idx * 0.06,
                               }}
-                              className="flex items-center justify-between gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2.5 shadow-2xs"
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2.5 shadow-2xs"
                             >
                               <span className="inline-flex items-center gap-2 text-sm font-bold text-[#065F46]">
                                 <Icon className="h-4 w-4 shrink-0" />
@@ -250,19 +268,19 @@ export function InteractiveBentoSection() {
                 {chatParsed ? (
                   <>
                     <RotateCcw className="h-4 w-4" />
-                    <span>Show Raw Chat</span>
+                    <span>Organized · Show Raw Chats</span>
                   </>
                 ) : (
                   <>
                     <Sparkles className="h-4 w-4" />
-                    <span>Parse Chat</span>
+                    <span>Organize Chats</span>
                   </>
                 )}
               </motion.button>
             </SpotlightTiltCard>
           </StaggerItem>
 
-          {/* CARD 2: Photo Defect & Stock Check */}
+          {/* CARD 2: Photo Defect & Stock Check (Real Photo, Lightbox & Anti-Fraud) */}
           <StaggerItem>
             <SpotlightTiltCard
               as="article"
@@ -273,8 +291,8 @@ export function InteractiveBentoSection() {
                   <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]">
                     <Camera className="h-5 w-5" />
                   </span>
-                  <span className="rounded-full border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1 font-mono text-sm font-semibold text-[#374151]">
-                    Bedrock Vision
+                  <span className="rounded-full border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1 text-sm font-semibold text-[#374151]">
+                    Anti-Fraud Check
                   </span>
                 </div>
 
@@ -282,113 +300,264 @@ export function InteractiveBentoSection() {
                   Photo Defect &amp; Stock Check
                 </h3>
                 <p className="mt-1 text-base text-[#374151]">
-                  Snap a stain. Stock updates itself.
+                  Verify oil stains, calculate cloth loss, and catch inflated
+                  scrap claims.
                 </p>
 
                 {/* Interactive Toy */}
-                <div className="mt-5 rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    {/* Real Swatch + Continuous Emerald Laser Scanline + Defect Reticle */}
-                    <div className="relative h-24 w-full shrink-0 overflow-hidden rounded-xl border border-[#CFCBC0] bg-white sm:w-28">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src="/demo/oil_stain_polo.png"
-                        alt="Stained navy polo garment swatch"
-                        className="h-full w-full object-cover"
-                      />
+                <div className="mt-5 space-y-3.5 rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+                  {/* Real Clickable Photo Preview + Laser Scanline + Click-to-Zoom Pill */}
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(true)}
+                    aria-label="Zoom in on stained navy polo shirt photo"
+                    className="group relative block aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#CFCBC0] bg-white text-left cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-[#065F46]"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/demo/stained-polo-shirt.jpg"
+                      alt="Real oil-stained navy polo shirt reported from stitching floor"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                    />
 
-                      {/* Smooth continuous laser scanline while scanning */}
-                      {scanPhase === "scanning" && !prefersReducedMotion && (
-                        <>
-                          <motion.div
-                            initial={{ top: "0%" }}
-                            animate={{ top: ["0%", "92%", "0%"] }}
-                            transition={{
-                              duration: 1.0,
-                              repeat: Infinity,
-                              ease: "easeInOut",
-                            }}
-                            className="pointer-events-none absolute right-0 left-0 h-1 bg-[#10B981] shadow-[0_0_16px_5px_rgba(16,185,129,0.85)]"
-                          />
-                          <div className="pointer-events-none absolute inset-0 bg-[#065F46]/15" />
-                        </>
-                      )}
+                    {/* Subtle Click to zoom overlay pill */}
+                    <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#111827]/75 px-3 py-1 text-sm font-semibold text-white backdrop-blur-xs transition-colors group-hover:bg-[#065F46]">
+                      <ZoomIn className="h-3.5 w-3.5" />
+                      <span>Click to zoom</span>
+                    </span>
 
-                      {/* Glowing defect detection reticle over the oil stain patch */}
-                      <AnimatePresence>
-                        {scanPhase === "scanned" && (
-                          <motion.div
-                            initial={{ opacity: 0, scale: 1.25 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.9 }}
-                            transition={{ type: "spring", stiffness: 360, damping: 22 }}
-                            className="pointer-events-none absolute top-[24%] left-[28%] h-10 w-10 rounded-lg border-2 border-[#BE123C] bg-[#BE123C]/15 shadow-[0_0_14px_rgba(190,18,60,0.55)]"
-                          >
-                            <span className="absolute -top-1 -left-1 h-2 w-2 border-t-2 border-l-2 border-white" />
-                            <span className="absolute -top-1 -right-1 h-2 w-2 border-t-2 border-r-2 border-white" />
-                            <span className="absolute -bottom-1 -left-1 h-2 w-2 border-b-2 border-l-2 border-white" />
-                            <span className="absolute -right-1 -bottom-1 h-2 w-2 border-r-2 border-b-2 border-white" />
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-
-                    {/* Vision Result */}
-                    <div className="min-w-0 flex-1 space-y-2">
-                      {scanPhase === "scanned" ? (
+                    {/* Smooth continuous laser scanline while scanning */}
+                    {scanPhase === "scanning" && !prefersReducedMotion && (
+                      <>
                         <motion.div
-                          initial={{ opacity: 0, y: 6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ type: "spring", stiffness: 340, damping: 24 }}
-                          className="space-y-1.5"
+                          initial={{ top: "0%" }}
+                          animate={{ top: ["0%", "94%", "0%"] }}
+                          transition={{
+                            duration: 1.0,
+                            repeat: Infinity,
+                            ease: "easeInOut",
+                          }}
+                          className="pointer-events-none absolute right-0 left-0 h-1 bg-[#10B981] shadow-[0_0_16px_5px_rgba(16,185,129,0.85)]"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-[#065F46]/15" />
+                      </>
+                    )}
+
+                    {/* Glowing defect detection reticle over stain area */}
+                    <AnimatePresence>
+                      {scanPhase === "scanned" && (
+                        <motion.div
+                          initial={{ opacity: 0, scale: 1.25 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.9 }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 360,
+                            damping: 22,
+                          }}
+                          className="pointer-events-none absolute top-[28%] left-[34%] h-14 w-14 rounded-lg border-2 border-[#BE123C] bg-[#BE123C]/15 shadow-[0_0_14px_rgba(190,18,60,0.55)]"
                         >
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FECDD3] bg-[#FFF1F2] px-3 py-1 font-mono text-sm font-bold text-[#BE123C]">
-                            15 Scrap · -11.25m Navy Fabric
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FDE68A] bg-[#FEF3C7] px-3 py-1 text-sm font-bold text-[#B45309]">
-                            Restock PO Ready
-                          </span>
+                          <span className="absolute -top-1 -left-1 h-2.5 w-2.5 border-t-2 border-l-2 border-white" />
+                          <span className="absolute -top-1 -right-1 h-2.5 w-2.5 border-t-2 border-r-2 border-white" />
+                          <span className="absolute -bottom-1 -left-1 h-2.5 w-2.5 border-b-2 border-l-2 border-white" />
+                          <span className="absolute -right-1 -bottom-1 h-2.5 w-2.5 border-r-2 border-b-2 border-white" />
                         </motion.div>
-                      ) : (
-                        <p className="text-base font-medium text-[#374151]">
-                          {scanPhase === "scanning"
-                            ? "Scanning oil stain…"
-                            : "Ready to inspect stained polo photo."}
-                        </p>
                       )}
+                    </AnimatePresence>
+                  </button>
+
+                  {/* Affected Quantity Stepper + Quick Presets (2, 6, 15) */}
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#E2DFD7] bg-white px-3 py-2.5">
+                    <label
+                      htmlFor="bento-shirts-affected"
+                      className="text-sm font-bold text-[#111827]"
+                    >
+                      Shirts affected
+                    </label>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex items-center overflow-hidden rounded-xl border border-[#CFCBC0] bg-[#F7F6F2]">
+                        <button
+                          type="button"
+                          onClick={() => setAffectedQty((q) => clampQty(q - 1))}
+                          disabled={affectedQty <= 1}
+                          aria-label="Decrease shirts affected"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center text-[#111827] transition-colors hover:bg-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </button>
+                        <input
+                          id="bento-shirts-affected"
+                          type="number"
+                          min={1}
+                          max={30}
+                          value={affectedQty}
+                          onChange={(e) => {
+                            const parsed = Number.parseInt(e.target.value, 10);
+                            if (!Number.isNaN(parsed)) {
+                              setAffectedQty(clampQty(parsed));
+                            }
+                          }}
+                          className="min-h-11 w-12 bg-white text-center font-mono text-base font-bold text-[#111827] tabular-nums focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setAffectedQty((q) => clampQty(q + 1))}
+                          disabled={affectedQty >= 30}
+                          aria-label="Increase shirts affected"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center text-[#111827] transition-colors hover:bg-white disabled:opacity-40 cursor-pointer"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div
+                        className="flex items-center gap-1.5"
+                        role="group"
+                        aria-label="Quick shirt count presets"
+                      >
+                        {PRESET_QUANTITIES.map((preset) => {
+                          const active = affectedQty === preset;
+                          return (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setAffectedQty(preset)}
+                              className={`inline-flex min-h-11 min-w-10 items-center justify-center rounded-xl border px-2.5 font-mono text-sm font-bold transition-colors cursor-pointer ${
+                                active
+                                  ? "border-[#065F46] bg-[#065F46] text-white"
+                                  : "border-[#E2DFD7] bg-[#F7F6F2] text-[#374151] hover:border-[#065F46] hover:text-[#065F46]"
+                              }`}
+                            >
+                              {preset}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
 
-                  {/* Live Fabric Bar with AnimatedNumber rolling 26.00m -> 14.75m */}
-                  <div className="mt-4">
-                    <div className="flex items-center justify-between text-sm font-bold">
-                      <span className="text-[#374151]">MAT-01 Navy Fabric</span>
-                      <span
-                        className={`font-mono tabular-nums transition-colors ${
-                          scanPhase === "scanned"
-                            ? "text-[#B45309]"
-                            : "text-[#065F46]"
-                        }`}
-                      >
-                        <AnimatedNumber
-                          value={fabricMeters}
-                          format={formatMeters}
-                        />{" "}
-                        / 40m
-                      </span>
-                    </div>
-                    <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white ring-1 ring-[#E2DFD7]">
+                  {/* Dynamic 3-Signal Analysis Output */}
+                  <div className="space-y-2.5">
+                    {scanPhase === "scanned" ? (
                       <motion.div
-                        className={`h-full rounded-full transition-colors duration-300 ${
-                          scanPhase === "scanned"
-                            ? "bg-[#B45309]"
-                            : "bg-[#065F46]"
-                        }`}
-                        initial={false}
-                        animate={{ width: `${fabricWidth}%` }}
-                        transition={{ type: "spring", stiffness: 160, damping: 24 }}
-                      />
-                    </div>
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          type: "spring",
+                          stiffness: 340,
+                          damping: 24,
+                        }}
+                        className="space-y-2.5"
+                      >
+                        {/* Signal 1: Stain Confirmed */}
+                        <div className="flex items-center gap-2 rounded-xl border border-[#E2DFD7] bg-white px-3 py-2 text-sm font-semibold text-[#111827]">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#065F46]" />
+                          <span>
+                            Oil stain confirmed (Scrap) · Visible in photo: 1
+                            shirt
+                          </span>
+                        </div>
+
+                        {/* Signal 2: Inventory Impact (Navy Cotton Fabric) */}
+                        <div className="rounded-xl border border-[#E2DFD7] bg-white p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
+                            <span className="text-[#374151]">
+                              Navy Cotton Fabric
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 text-sm font-bold ${
+                                  needsRestock
+                                    ? "border-[#FDE68A] bg-[#FEF3C7] text-[#B45309]"
+                                    : "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                                }`}
+                              >
+                                {needsRestock
+                                  ? "Restock Required (< 20m)"
+                                  : "Stock OK"}
+                              </span>
+                              <span
+                                className={`font-mono tabular-nums ${
+                                  needsRestock
+                                    ? "text-[#B45309]"
+                                    : "text-[#065F46]"
+                                }`}
+                              >
+                                <AnimatedNumber
+                                  value={fabricMeters}
+                                  format={formatMeters}
+                                />{" "}
+                                (-{clothNeeded.toFixed(2)}m)
+                              </span>
+                            </div>
+                          </div>
+                          <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#F7F6F2] ring-1 ring-[#E2DFD7]">
+                            <motion.div
+                              className={`h-full rounded-full transition-colors duration-300 ${
+                                needsRestock ? "bg-[#B45309]" : "bg-[#065F46]"
+                              }`}
+                              initial={false}
+                              animate={{ width: `${fabricWidth}%` }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 160,
+                                damping: 24,
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Signal 3: 3-Tier Anti-Fraud & Fair Pay Check */}
+                        <div
+                          className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm leading-relaxed font-semibold transition-colors ${
+                            antiFraudTier === "small"
+                              ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]"
+                              : antiFraudTier === "medium"
+                                ? "border-[#FDE68A] bg-[#FEF3C7] text-[#92400E]"
+                                : "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
+                          }`}
+                        >
+                          {antiFraudTier === "small" ? (
+                            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                          ) : antiFraudTier === "medium" ? (
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                          ) : (
+                            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                          )}
+                          <span>
+                            {antiFraudTier === "small"
+                              ? `Verified · Single photo matches small claim. Wage hold (PKR ${reviewHoldPkr.toLocaleString("en-US")}) sent for owner review — earned pay untouched.`
+                              : antiFraudTier === "medium"
+                                ? `Photo Mismatch (1 shirt shown vs. ${affectedQty} claimed) · Group photo or scrap-bin count required before releasing ${clothNeeded.toFixed(2)}m cloth.`
+                                : `High-Risk Bulk Claim (1 shirt shown vs. ${affectedQty} claimed) · Physical scrap-bin check & owner approval required before releasing ${clothNeeded.toFixed(2)}m cloth or requesting restock.`}
+                          </span>
+                        </div>
+                      </motion.div>
+                    ) : (
+                      <div className="rounded-xl border border-[#E2DFD7] bg-white p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold">
+                          <span className="text-[#374151]">
+                            Navy Cotton Fabric
+                          </span>
+                          <span className="font-mono text-[#065F46] tabular-nums">
+                            <AnimatedNumber value={26} format={formatMeters} />{" "}
+                            / 40m
+                          </span>
+                        </div>
+                        <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#F7F6F2] ring-1 ring-[#E2DFD7]">
+                          <div
+                            className="h-full rounded-full bg-[#065F46]"
+                            style={{ width: "65%" }}
+                          />
+                        </div>
+                        <p className="mt-2.5 text-sm font-medium text-[#4B5563]">
+                          {scanPhase === "scanning"
+                            ? "Analyzing stain photo and checking claim count…"
+                            : "Pick a shirt count (2, 6, or 15) and tap below to test cloth math and anti-fraud checks."}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -403,13 +572,15 @@ export function InteractiveBentoSection() {
                 {scanPhase === "scanned" ? (
                   <>
                     <RotateCcw className="h-4 w-4" />
-                    <span>Reset Stock</span>
+                    <span>Reset Check</span>
                   </>
                 ) : (
                   <>
                     <ScanLine className="h-4 w-4" />
                     <span>
-                      {scanPhase === "scanning" ? "Scanning…" : "Scan Photo"}
+                      {scanPhase === "scanning"
+                        ? "Analyzing Photo…"
+                        : "Analyze Photo & Stock"}
                     </span>
                   </>
                 )}
@@ -434,10 +605,11 @@ export function InteractiveBentoSection() {
                 </div>
 
                 <h3 className="mt-4 text-xl font-bold tracking-tight text-[#111827]">
-                  Fair Karigar Pay Ledger
+                  Clear Karigar Pay (Hisaab)
                 </h3>
                 <p className="mt-1 text-base text-[#374151]">
-                  Track every piece. Never auto-cut wages.
+                  Counts every stitched piece. Mistakes never cut pay
+                  automatically.
                 </p>
 
                 {/* Interactive Toy */}
@@ -448,7 +620,7 @@ export function InteractiveBentoSection() {
                         Master Tariq
                       </p>
                       <p className="text-sm text-[#4B5563]">
-                        Stitching · 42 pieces logged
+                        42 shirts stitched today
                       </p>
                     </div>
 
@@ -479,15 +651,16 @@ export function InteractiveBentoSection() {
                         transition={{ duration: 0.45 }}
                         className="inline-flex"
                       >
-                        <Lock className="h-4 w-4 text-[#065F46]" />
+                        <ShieldCheck className="h-4 w-4 text-[#065F46]" />
                       </motion.span>
-                      <span className="font-mono text-base font-extrabold text-[#065F46] tabular-nums">
-                        Earned: <AnimatedNumber value={5880} format={formatPkr} />
+                      <span className="font-mono text-sm font-extrabold text-[#065F46] tabular-nums sm:text-base">
+                        Earned: <AnimatedNumber value={5880} format={formatPkr} />{" "}
+                        · Safe
                       </span>
                     </motion.div>
                   </div>
 
-                  <div className="mt-3 min-h-[68px]">
+                  <div className="mt-3 min-h-[80px]">
                     <AnimatePresence mode="wait">
                       {defectFlagged ? (
                         <motion.div
@@ -496,15 +669,19 @@ export function InteractiveBentoSection() {
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           exit={{ opacity: 0, y: -6, scale: 0.96 }}
                           transition={{ type: "spring", stiffness: 360, damping: 24 }}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FDE68A] bg-[#FEF3C7] px-3.5 py-2.5 shadow-2xs"
+                          className="space-y-1.5 rounded-xl border border-[#FDE68A] bg-[#FEF3C7] px-3.5 py-3 shadow-2xs"
                         >
-                          <span className="inline-flex items-center gap-2 font-mono text-sm font-bold text-[#B45309] tabular-nums">
-                            <AlertTriangle className="h-4 w-4 shrink-0" />
-                            <span>PKR 1,575 · Owner Review Hold</span>
-                          </span>
-                          <span className="rounded-full bg-white px-2.5 py-0.5 text-sm font-bold text-[#065F46]">
-                            Pay Locked Safe
-                          </span>
+                          <div className="flex items-start gap-2 text-sm font-bold text-[#B45309]">
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                            <span>
+                              15 stained shirts (PKR 1,575) · Waiting for Owner
+                              Review
+                            </span>
+                          </div>
+                          <p className="text-sm font-medium text-[#374151]">
+                            Nothing is deducted until you check the photo and
+                            decide.
+                          </p>
                         </motion.div>
                       ) : (
                         <motion.div
@@ -512,9 +689,10 @@ export function InteractiveBentoSection() {
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0 }}
-                          className="flex h-[56px] items-center rounded-xl border border-dashed border-[#CFCBC0] px-3.5 text-sm font-medium text-[#4B5563]"
+                          className="flex min-h-[68px] items-center rounded-xl border border-dashed border-[#CFCBC0] px-3.5 py-2.5 text-sm leading-relaxed font-medium text-[#4B5563]"
                         >
-                          Flag a defect to verify earned wages stay untouched.
+                          What if 15 shirts get stained? Tap below to see how
+                          earned wages stay protected.
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -531,12 +709,12 @@ export function InteractiveBentoSection() {
                 {defectFlagged ? (
                   <>
                     <RotateCcw className="h-4 w-4" />
-                    <span>Clear Defect Flag</span>
+                    <span>Reset</span>
                   </>
                 ) : (
                   <>
                     <AlertTriangle className="h-4 w-4" />
-                    <span>Flag Defect</span>
+                    <span>Report Stain Mistake</span>
                   </>
                 )}
               </motion.button>
@@ -554,21 +732,22 @@ export function InteractiveBentoSection() {
                   <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]">
                     <ShieldCheck className="h-5 w-5" />
                   </span>
-                  <span className="rounded-full border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1 font-mono text-sm font-semibold text-[#374151]">
-                    Step Functions
+                  <span className="rounded-full border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-1 text-sm font-semibold text-[#374151]">
+                    1-Tap Control
                   </span>
                 </div>
 
                 <h3 className="mt-4 text-xl font-bold tracking-tight text-[#111827]">
-                  1-Tap Owner Safety Gate
+                  Owner Approval in 1 Tap
                 </h3>
                 <p className="mt-1 text-base text-[#374151]">
-                  AI proposes fixes. You hold the final key.
+                  AI writes the fix and message. Nothing is sent until you tap
+                  Approve.
                 </p>
 
                 {/* Interactive Toy */}
                 <div className="mt-5 rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
-                  {/* 3-Node AWS Step Functions Track with Animated SVG Progress Line */}
+                  {/* 3-Node Approval Track with Animated SVG Progress Line */}
                   <div className="relative">
                     <svg
                       aria-hidden="true"
@@ -596,8 +775,8 @@ export function InteractiveBentoSection() {
 
                     <div className="relative z-10 grid grid-cols-3 items-center gap-2">
                       <div className="flex flex-col items-center rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-2 text-center shadow-2xs">
-                        <span className="font-mono text-sm font-bold text-[#065F46]">
-                          AI Draft
+                        <span className="text-sm leading-tight font-bold text-[#065F46]">
+                          AI Ready
                         </span>
                       </div>
 
@@ -611,9 +790,9 @@ export function InteractiveBentoSection() {
                               : "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
                         }`}
                       >
-                        <span className="font-mono text-sm font-bold">
+                        <span className="text-sm leading-tight font-bold">
                           {gateDecision === "paused"
-                            ? "Paused"
+                            ? "Waiting for You"
                             : gateDecision === "approved"
                               ? "Approved"
                               : "Rejected"}
@@ -630,8 +809,10 @@ export function InteractiveBentoSection() {
                               : "border-[#E2DFD7] bg-white text-[#4B5563]"
                         }`}
                       >
-                        <span className="font-mono text-sm font-bold">
-                          {gateDecision === "rejected" ? "Halted" : "Done"}
+                        <span className="text-sm leading-tight font-bold">
+                          {gateDecision === "rejected"
+                            ? "Not Sent"
+                            : "Sent & Done"}
                         </span>
                       </motion.div>
                     </div>
@@ -664,8 +845,8 @@ export function InteractiveBentoSection() {
                         className="mt-2.5 text-base font-medium text-[#111827]"
                       >
                         {gateLang === "ur"
-                          ? "Sajid bhai: ORD-402 par 4h OT approve ho gaya (PKR 1,680)."
-                          : "Sajid: 4h overtime on ORD-402 approved (PKR 1,680)."}
+                          ? "Sajid bhai, Order 402 ke liye 4 ghante overtime approve ho gaya (PKR 1,680)."
+                          : "Sajid: 4h overtime on Order 402 is approved (PKR 1,680)."}
                       </motion.p>
                     </AnimatePresence>
                   </div>
@@ -733,5 +914,12 @@ export function InteractiveBentoSection() {
         </StaggerGrid>
       </div>
     </section>
+
+    <ImageLightboxModal
+      imageUrl={lightboxOpen ? "/demo/stained-polo-shirt.jpg" : null}
+      caption="Real oil-stained navy polo shirt · 1 shirt visible in floor photo"
+      onClose={() => setLightboxOpen(false)}
+    />
+    </>
   );
 }
