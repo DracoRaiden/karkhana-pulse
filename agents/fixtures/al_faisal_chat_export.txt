@@ -1,0 +1,43 @@
+[12/17/26, 09:02:11] Haji Faisal (Owner - Synthetic): Assalam o Alaikum team! Al-Faisal Stitching & Export Workshop (Synthetic Data) ka naya production week shuru ho gaya hai. Sab apni lines aur stock update yahan dein.
+[12/17/26, 09:05:44] Master Tariq: Walaikum Assalam seth sahab. Stitching Line 1 par ORD-402 (Nordic Wear Co. Synthetic - 200 Navy Cotton Polo Shirts) full speed par hai. Unit price 1450 PKR hai aur air-cargo deadline kal subah 4:00 AM hai.
+[12/17/26, 09:07:18] Haji Faisal (Owner - Synthetic): Yaad rakhna ORD-402 pe 45,000 PKR late penalty clause hai. Tariq sahab aap ka piece rate 210 PKR aur overtime 500/hr fix hai, koi stain ya delay nahi hona chahiye.
+[12/17/26, 09:10:02] Master Tariq: Ji bilkul, abhi tak 117 pieces done hain, aaj subah 28 aur nikal dunga to 145 complete ho jayenge, roughly 12 ghante ka kaam baqi rahega.
+[12/17/26, 09:14:30] Bilal: Salam seth sahab, main Line 2 par ORD-401 (Alpine Outfitters Ltd. Synthetic - 160 Cotton Fleece Hoodies 320 GSM) stitch kar raha hoon. 120 complete hain, aakhri 40 hoodies aaj khatam kar ke QC bhej dunga.
+[12/17/26, 09:16:12] Haji Faisal (Owner - Synthetic): Great Bilal! ORD-401 ki deadline 19 Dec 6:00 PM hai, penalty 30,000 PKR, unit price 2250 PKR. Tumhara rate 220 PKR/piece aur 450/hr overtime ledger mein updated hai.
+[12/17/26, 09:21:05] Kamran: Cutting table se report: ORD-403 (EuroSport Direct Synthetic - 120 Zip-Up Track Jackets) ke 65 sets cut ho chuke hain. Main aur Farhan cutting kar rahe hain, 20 Dec 12:00 PM deadline hai aur 28,000 PKR penalty hai.
+[12/17/26, 09:23:40] Farhan: Confirming seth sahab, ORD-403 unit price 2600 PKR hai aur 16 ghante ka cutting+prep kaam baqi hai. Mera rate 150 PKR/piece (360/hr OT) aur Kamran bhai ka 160 PKR/piece (400/hr OT).
+[12/17/26, 09:28:15] Usman: QC desk update: ORD-404 (Karachi Retail Collective Synthetic - 100 Embroidered Crewneck Sweatshirts) ke 88 pieces check ho gaye hain. 2 pieces mein minor loose thread hai, rework ho jayega.
+[12/17/26, 09:30:04] Haji Faisal (Owner - Synthetic): Theek hai Usman (145 PKR/piece, 370/hr OT). ORD-404 19 Dec 8:00 PM tak ready chahiye, 15,000 PKR penalty aur 1850 PKR/piece price hai.
+[12/17/26, 09:35:22] Sajid: Salam seth sahab, main aur Imran local batch ORD-405 (Lahore Bazaar Traders Synthetic - 150 Basic Combed Jersey T-Shirts) stitch kar rahe hain. 50 pieces done hain, 14 ghante baqi hain.
+[12/17/26, 09:37:10] Imran: Ji ORD-405 ki deadline 21 Dec 4:00 PM hai yani kaafi margin hai aur penalty sirf 8,000 PKR (850 PKR/piece). Agar export order par zarurat pare to hum mein se koi shift ho sakta hai.
+[12/17/26, 09:39:01] Haji Faisal (Owner - Synthetic): Shukriya Sajid (185/pc, 420/hr OT) aur Imran (175/pc, 380/hr OT). Backup ready rakhna.
+[12/17/26, 09:44:50] Naveed: Dispatch bay update: ORD-406 (Gulf Apparel Trading Synthetic - 80 Export Cotton Chino Shorts) aaj raat 10:00 PM freight pickup hai, 20,000 PKR demurrage penalty. Packing ke liye 2 ghante lagenge.
+[12/17/26, 09:46:19] Haji Faisal (Owner - Synthetic): Naveed (140/pc, 350/hr OT) tumhara 2h express packing approve kar diya tha, 80 pieces aaj shaam har haal mein dispatch hone chahiye.
+[12/17/26, 10:02:11] Storekeeper (Synthetic): Raw material store stock count update (Synthetic Data):
+[12/17/26, 10:02:45] Storekeeper (Synthetic): 1) MAT-01 Cotton Pique Fabric — Navy: 26.0 meters bacha hai (reorder threshold 20.0m, cost 650 PKR/m). Supplier: Faisalabad Looms Co. (Synthetic) +92-300-0000201.
+[12/17/26, 10:03:19] Storekeeper (Synthetic): 2) MAT-02 Cotton Fleece Rolls — Heather Grey: 68.0 meters available (threshold 35.0m, 780 PKR/m). Supplier: Chenab Knit Textiles (Synthetic) +92-300-0000202.
+[12/17/26, 10:03:52] Storekeeper (Synthetic): 3) MAT-03 YKK Zippers — 24 inch Matte Black: 145 pieces (threshold 80, 95 PKR/pc). Supplier: Sialkot Trims & Accessories (Synthetic) +92-300-0000203.
+[12/17/26, 10:04:20] Storekeeper (Synthetic): 4) MAT-04 Ribbed Cuffs — Navy & Charcoal: 210 pieces (threshold 100, 65 PKR/pc). Supplier: Lahore Ribbing House (Synthetic) +92-300-0000204.
+[12/17/26, 10:04:55] Storekeeper (Synthetic): 5) MAT-05 Embroidery Thread Cones — Export Grade: 42 cones (threshold 20, 320 PKR/cone). Supplier: Multan Spool Supply (Synthetic) +92-300-0000205.
+[12/17/26, 10:10:08] Haji Faisal (Owner - Synthetic): Notice: MAT-01 Navy Pique sirf 26m hai — agar ORD-402 mein koi scrap ya stain hua to fauran threshold 20m se neeche gir jayega, mujhe alert chahiye!
+[12/17/26, 11:15:33] Master Tariq: Ji seth sahab, Juki machine #3 ki oil seal thori loose lag rahi hai, mechanic ko sham ko bulwana parega.
+[12/17/26, 11:18:02] Haji Faisal (Owner - Synthetic): Noted, mechanic ko 6 PM ka time diya hai, tab tak ehtiyat se chalao.
+[12/17/26, 13:05:19] Bilal: Lunch break ke baad ORD-401 ke next 24 hoodies start kar raha hoon, shaam tak 40 ka batch ready ho kar QC chala jayega.
+[12/17/26, 14:22:47] Kamran: ORD-403 ke sleeves aur collars ki cutting complete, back panels kal subah complete kar dunga.
+[12/17/26, 15:10:12] Farhan: Kamran bhai ki tabiyat thori down lag rahi thi, halka bukhar tha, maine unko rest karne ko kaha hai.
+[12/17/26, 16:00:00] Usman: ORD-406 ke 80 chino shorts final QC pass ho gaye hain, kal subah Naveed ko dispatch table par hand over kar dunga.
+[12/17/26, 16:30:45] Naveed: Carton stickers aur Gulf Apparel packing list print ho gayi hai.
+[12/17/26, 17:12:09] Sajid: ORD-405 ke 22 pieces aaj complete ho gaye, ledger mein 4,070 PKR add ho gaya.
+[12/17/26, 17:14:55] Imran: Mere 20 pieces ORD-405 complete, 3,500 PKR aaj ka hisaab ban gaya.
+[12/17/26, 18:05:00] Haji Faisal (Owner - Synthetic): Sab workers ke synthetic contact numbers directory mein save hain: Tariq +92-300-0000101, Bilal +92-300-0000102, Kamran +92-300-0000103, Sajid +92-300-0000104, Imran +92-300-0000105, Farhan +92-300-0000106, Usman +92-300-0000107, Naveed +92-300-0000108.
+[12/18/26, 08:15:00] Karkhana Pulse AI: Morning briefing generated for Al-Faisal Stitching & Export Workshop (Synthetic Data). Proposed 2h express packing on ORD-406 (Cost PKR 7,500 vs Penalty PKR 20,000 -> Net Saved PKR 12,500).
+[12/18/26, 08:22:00] Haji Faisal (Owner - Synthetic): Approved ORD-406 express packing! PKR 12,500 net protected.
+[12/18/26, 08:40:00] Usman: ORD-406 ke 80 chino shorts QC pass ho kar dispatch table par pahunch gaye hain.
+[12/18/26, 09:15:00] Master Tariq: ORD-402 Nordic Wear polos ke 28 pieces subah complete ho gaye, total 145 done.
+[12/18/26, 09:30:10] Bilal: ORD-401 ke 24 hoodies subah stitch kiye, aakhri 40 piece batch ab finish line par hai.
+[12/18/26, 09:42:00] Kamran: Subah 30 panels cut kiye ORD-403 ke, lekin sar mein dard aur tez bukhar feel ho raha hai.
+[12/18/26, 09:45:00] Usman: ORD-404 ke 36 sweatshirts check ho gaye, 2 pe loose thread rework nikla.
+[12/18/26, 09:50:12] Farhan: ORD-403 ke 25 collars cut kar diye hain, agar Kamran bhai chutti pe gaye to cutting line slow ho jayegi.
+[12/18/26, 09:55:00] Naveed: ORD-406 ke 40 cartons sealed, baqi 40 agle 2 ghante mein done ho jayenge.
+[12/18/26, 09:58:30] Haji Faisal (Owner - Synthetic): Sab log Karkhana Pulse floor app par direct voice ya photo update bhejte rahein — koi bhi machine issue ya defect foran report karein!
+[12/18/26, 10:00:00] Karkhana Pulse AI: Digital Production Twin synced. 6 active orders, 8 karigars, 5 material SKUs tracked. PKR 12,500 saved today; PKR 0 currently at risk.

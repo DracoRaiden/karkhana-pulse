@@ -1,0 +1,73 @@
+{
+  "isSyntheticData": true,
+  "workshopName": "Al-Faisal Stitching & Export Workshop (Synthetic Data)",
+  "scenarios": [
+    {
+      "scenarioId": "scenario-1-hero-disruption",
+      "label": "Hero Disruption: ORD-402 Oil Stain + Machine Jam",
+      "description": "Triggers multimodal defect triage, MAT-01 fabric reorder threshold breach (26.0m -> 14.75m), Ripple impact on ORD-402 PKR 45,000 penalty, and HITL cards for OVERTIME_REASSIGN (from ORD-405) + SUPPLIER_PO.",
+      "request": {
+        "text": "Master Tariq ki machine jam ho gayi, Order 402 ke 15 pieces pe oil stain aa gaya",
+        "audioS3Key": null,
+        "imageS3Key": "fixtures/media/oil_stain_polo.jpg",
+        "station": "STITCHING",
+        "submittedBy": "Master Tariq"
+      },
+      "audioFixtureFilename": "scenario1_stain.webm",
+      "imageFixtureFilename": "oil_stain_polo.jpg",
+      "expectedSignals": {
+        "orderCode": "ORD-402",
+        "machineDown": true,
+        "defectSeverity": "SCRAP",
+        "defectQty": 15,
+        "extraMaterialSku": "MAT-01",
+        "extraMaterialQty": 11.25,
+        "expectedApprovalTypes": ["OVERTIME_REASSIGN", "SUPPLIER_PO"]
+      }
+    },
+    {
+      "scenarioId": "scenario-2-piece-rate-credit",
+      "label": "Piece-Rate Credit: ORD-401 40 Hoodies to QC",
+      "description": "Credits Bilal (W-02) with 40 hoodies at PKR 220/piece (+PKR 8,800 accrued wage) and transitions ORD-401 from STITCHING (120/160 -> 160/160) to QC.",
+      "request": {
+        "text": "Order 401 ke 40 hoodies ki stitching Bilal ne complete kar di, QC bhej rahe hain",
+        "audioS3Key": null,
+        "imageS3Key": null,
+        "station": "STITCHING",
+        "submittedBy": "Bilal"
+      },
+      "audioFixtureFilename": "scenario2_batch_done.webm",
+      "imageFixtureFilename": null,
+      "expectedSignals": {
+        "orderCode": "ORD-401",
+        "stageFrom": "STITCHING",
+        "stageTo": "QC",
+        "goodQty": 40,
+        "workerName": "Bilal",
+        "wageDeltaPkr": 8800,
+        "expectedApprovalTypes": []
+      }
+    },
+    {
+      "scenarioId": "scenario-3-worker-absence",
+      "label": "Worker Absence: Kamran Fever Slows Cutting Line",
+      "description": "Marks Kamran (W-03) unavailable at CUTTING, computes bottleneck delay on ORD-403, and generates a recovery/reassignment HITL recommendation.",
+      "request": {
+        "text": "Kamran ko tez bukhar hai aaj shift pe nahi aaya, cutting line slow ho gayi hai",
+        "audioS3Key": null,
+        "imageS3Key": null,
+        "station": "CUTTING",
+        "submittedBy": "Farhan"
+      },
+      "audioFixtureFilename": "scenario3_absent.webm",
+      "imageFixtureFilename": null,
+      "expectedSignals": {
+        "orderCode": "ORD-403",
+        "workerName": "Kamran",
+        "workerAbsent": true,
+        "bottleneckStation": "CUTTING",
+        "expectedApprovalTypes": ["OVERTIME_REASSIGN"]
+      }
+    }
+  ]
+}
