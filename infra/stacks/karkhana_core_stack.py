@@ -1,0 +1,597 @@
+"""Phase 1 Core AWS CDK Stack for Karkhana Pulse (`ap-southeast-2`).
+
+Provisions 100% scale-to-zero serverless resources matching `contracts/API_CONTRACT.md`:
+1. S3 Media Bucket (`karkhana-pulse-media-dev-<account>`) with mobile/PWA browser PUT CORS.
+2. 5 On-Demand DynamoDB Tables (`PAY_PER_REQUEST`) with `NEW_AND_OLD_IMAGES` Streams on
+   the 4 domain tables (`Orders`, `WorkersAndStock`, `FloorEvents`, `PendingApprovals`)
+   and 24h TTL on `WebSocketConnections`.
+3. API Gateway WebSocket API (`WSS /live`) + `$connect`/`$disconnect`/`$default` Lambda
+   + DynamoDB Stream Broadcaster Lambda (enforcing strict `taskToken` stripping).
+4. API Gateway HTTP API (`POST /api/upload-url` + `GET /api/health`) with CORS.
+5. AWS Step Functions Standard Workflow (`karkhana-hitl-dev`) using `.waitForTaskToken`
+   to persist `taskToken` + `stepFunctionExecutionArn` into `PendingApprovals`.
+6. Scoped least-privilege IAM user (`karkhana-partner-b-dev`) for Partner B's local
+   `STORAGE_MODE=aws` testing across Bedrock (Nova 2 Lite + Voxtral), S3, DynamoDB, & SFN.
+"""
+
+from __future__ import annotations
+
+import json
+import zipfile
+from pathlib import Path
+
+from aws_cdk import (
+    CfnOutput,
+    Duration,
+    RemovalPolicy,
+    Stack,
+    aws_apigatewayv2 as apigwv2,
+    aws_apigatewayv2_integrations as apigwv2_integrations,
+    aws_dynamodb as dynamodb,
+    aws_iam as iam,
+    aws_lambda as _lambda,
+    aws_lambda_event_sources as lambda_events,
+    aws_logs as logs,
+    aws_s3 as s3,
+    aws_stepfunctions as sfn,
+)
+from constructs import Construct
+
+INFRA_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = INFRA_DIR.parent
+LAMBDAS_DIR = INFRA_DIR / "lambdas"
+AWS_AI_DIR = INFRA_DIR / "aws_ai"
+LAYERS_DIR = REPO_ROOT / ".tools" / "lambda_layers"
+
+
+def _build_multimodal_bundle_zip() -> Path:
+    """Package `lambdas/multimodal_ai/index.py` + `infra/aws_ai/*.py` onto Drive E:."""
+    LAYERS_DIR.mkdir(parents=True, exist_ok=True)
+    out_zip = LAYERS_DIR / "multimodal_ai_bundle.zip"
+    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        entry_file = LAMBDAS_DIR / "multimodal_ai" / "index.py"
+        info = zipfile.ZipInfo("index.py", date_time=(2026, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        zf.writestr(info, entry_file.read_bytes())
+
+        for py_file in sorted(AWS_AI_DIR.glob("*.py")):
+            pkg_info = zipfile.ZipInfo(f"aws_ai/{py_file.name}", date_time=(2026, 1, 1, 0, 0, 0))
+            pkg_info.compress_type = zipfile.ZIP_DEFLATED
+            zf.writestr(pkg_info, py_file.read_bytes())
+    return out_zip
+
+
+class KarkhanaCoreStack(Stack):
+    """Core serverless data, realtime WebSocket, upload API, and HITL state machine stack."""
+
+    def __init__(self, scope: Construct, construct_id: str, stage_env: str = "dev", **kwargs) -> None:
+        super().__init__(scope, construct_id, **kwargs)
+
+        # ---------------------------------------------------------------------
+        # 1. S3 Media Bucket (Pre-signed Voice, Defect Photo & Chat Uploads)
+        # ---------------------------------------------------------------------
+        self.media_bucket = s3.Bucket(
+            self,
+            "MediaBucket",
+            bucket_name=f"karkhana-pulse-media-{stage_env}-{self.account}",
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            enforce_ssl=True,
+            removal_policy=RemovalPolicy.DESTROY,
+            auto_delete_objects=True,
+            lifecycle_rules=[
+                s3.LifecycleRule(
+                    id="ExpireRawUploadsAfter14Days",
+                    prefix="uploads/",
+                    expiration=Duration.days(14),
+                )
+            ],
+            cors=[
+                s3.CorsRule(
+                    allowed_methods=[
+                        s3.HttpMethods.PUT,
+                        s3.HttpMethods.GET,
+                        s3.HttpMethods.HEAD,
+                        s3.HttpMethods.POST,
+                    ],
+                    allowed_origins=[
+                        "http://localhost:3000",
+                        "http://127.0.0.1:3000",
+                        "https://*.amplifyapp.com",
+                    ],
+                    allowed_headers=["*"],
+                    exposed_headers=["ETag"],
+                    max_age=3000,
+                )
+            ],
+        )
+
+        # ---------------------------------------------------------------------
+        # 2. Five Scale-to-Zero DynamoDB Tables (+ NEW_AND_OLD_IMAGES Streams)
+        # ---------------------------------------------------------------------
+        self.orders_table = dynamodb.Table(
+            self,
+            "OrdersTable",
+            table_name=f"KarkhanaOrders-{stage_env}",
+            partition_key=dynamodb.Attribute(name="orderCode", type=dynamodb.AttributeType.STRING),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            stream=dynamodb.StreamViewType.NEW_AND_OLD_IMAGES,
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+
+        self.workers_stock_table = dynamodb.Table(
+            self,
+            "WorkersAndStockTable",
+            table_name=f"KarkhanaWorkersAndStock-{stage_env}",
+            partition_key=dynamodb.Attribute(name="entityType", type=dynamodb.AttributeType.STRING),
+            sort_key=dynamodb.Attribute(name="entityId", type=dynamodb.AttributeType.STRING),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            stream=dynamodb.StreamViewType.NEW_AND_OLD_IMAGES,
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+
+        self.floor_events_table = dynamodb.Table(
+            self,
+            "FloorEventsTable",
+            table_name=f"KarkhanaFloorEvents-{stage_env}",
+            partition_key=dynamodb.Attribute(name="workshopId", type=dynamodb.AttributeType.STRING),
+            sort_key=dynamodb.Attribute(name="createdAt#eventId", type=dynamodb.AttributeType.STRING),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            stream=dynamodb.StreamViewType.NEW_AND_OLD_IMAGES,
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+
+        self.approvals_table = dynamodb.Table(
+            self,
+            "PendingApprovalsTable",
+            table_name=f"KarkhanaPendingApprovals-{stage_env}",
+            partition_key=dynamodb.Attribute(name="approvalId", type=dynamodb.AttributeType.STRING),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            stream=dynamodb.StreamViewType.NEW_AND_OLD_IMAGES,
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+
+        self.ws_connections_table = dynamodb.Table(
+            self,
+            "WsConnectionsTable",
+            table_name=f"KarkhanaWsConnections-{stage_env}",
+            partition_key=dynamodb.Attribute(name="connectionId", type=dynamodb.AttributeType.STRING),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+            time_to_live_attribute="expiresAt",
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+
+        # ---------------------------------------------------------------------
+        # 3. API Gateway WebSocket API (`WSS /live`) + Connection & Stream Lambdas
+        # ---------------------------------------------------------------------
+        self.ws_handler_fn = _lambda.Function(
+            self,
+            "WsConnectionHandlerFn",
+            function_name=f"karkhana-ws-handler-{stage_env}",
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            handler="index.handler",
+            code=_lambda.Code.from_asset(str(LAMBDAS_DIR / "ws_handler")),
+            memory_size=256,
+            timeout=Duration.seconds(10),
+            log_retention=logs.RetentionDays.ONE_WEEK,
+            environment={
+                "DDB_WS_CONNECTIONS_TABLE": self.ws_connections_table.table_name,
+            },
+        )
+        self.ws_connections_table.grant_read_write_data(self.ws_handler_fn)
+
+        self.ws_api = apigwv2.WebSocketApi(
+            self,
+            "LiveWebSocketApi",
+            api_name=f"karkhana-pulse-ws-{stage_env}",
+            connect_route_options=apigwv2.WebSocketRouteOptions(
+                integration=apigwv2_integrations.WebSocketLambdaIntegration(
+                    "WsConnectIntegration", self.ws_handler_fn
+                )
+            ),
+            disconnect_route_options=apigwv2.WebSocketRouteOptions(
+                integration=apigwv2_integrations.WebSocketLambdaIntegration(
+                    "WsDisconnectIntegration", self.ws_handler_fn
+                )
+            ),
+            default_route_options=apigwv2.WebSocketRouteOptions(
+                integration=apigwv2_integrations.WebSocketLambdaIntegration(
+                    "WsDefaultIntegration", self.ws_handler_fn
+                )
+            ),
+        )
+
+        # Stage named "live" yields wss://<api-id>.execute-api.ap-southeast-2.amazonaws.com/live
+        self.ws_stage = apigwv2.WebSocketStage(
+            self,
+            "LiveWebSocketStage",
+            web_socket_api=self.ws_api,
+            stage_name="live",
+            auto_deploy=True,
+        )
+        self.ws_api.grant_manage_connections(self.ws_handler_fn)
+
+        self.stream_broadcaster_fn = _lambda.Function(
+            self,
+            "StreamBroadcasterFn",
+            function_name=f"karkhana-stream-broadcaster-{stage_env}",
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            handler="index.handler",
+            code=_lambda.Code.from_asset(str(LAMBDAS_DIR / "stream_broadcaster")),
+            memory_size=256,
+            timeout=Duration.seconds(20),
+            log_retention=logs.RetentionDays.ONE_WEEK,
+            environment={
+                "DDB_WS_CONNECTIONS_TABLE": self.ws_connections_table.table_name,
+                "DDB_ORDERS_TABLE": self.orders_table.table_name,
+                "DDB_WORKERS_STOCK_TABLE": self.workers_stock_table.table_name,
+                "DDB_FLOOR_EVENTS_TABLE": self.floor_events_table.table_name,
+                "DDB_APPROVALS_TABLE": self.approvals_table.table_name,
+                "WS_CALLBACK_URL": self.ws_stage.callback_url,
+            },
+        )
+        self.ws_connections_table.grant_read_write_data(self.stream_broadcaster_fn)
+        self.ws_api.grant_manage_connections(self.stream_broadcaster_fn)
+
+        for domain_table in (
+            self.orders_table,
+            self.workers_stock_table,
+            self.floor_events_table,
+            self.approvals_table,
+        ):
+            self.stream_broadcaster_fn.add_event_source(
+                lambda_events.DynamoEventSource(
+                    domain_table,
+                    starting_position=_lambda.StartingPosition.LATEST,
+                    batch_size=25,
+                    retry_attempts=2,
+                )
+            )
+
+        # ---------------------------------------------------------------------
+        # 4. API Gateway HTTP API (`POST /api/upload-url` & `GET /api/health`)
+        # ---------------------------------------------------------------------
+        self.upload_url_fn = _lambda.Function(
+            self,
+            "UploadUrlHandlerFn",
+            function_name=f"karkhana-upload-url-{stage_env}",
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            handler="index.handler",
+            code=_lambda.Code.from_asset(str(LAMBDAS_DIR / "upload_url")),
+            memory_size=256,
+            timeout=Duration.seconds(10),
+            log_retention=logs.RetentionDays.ONE_WEEK,
+            environment={
+                "S3_MEDIA_BUCKET": self.media_bucket.bucket_name,
+            },
+        )
+        self.media_bucket.grant_put(self.upload_url_fn)
+        self.media_bucket.grant_read(self.upload_url_fn)
+
+        self.http_api = apigwv2.HttpApi(
+            self,
+            "KarkhanaHttpApi",
+            api_name=f"karkhana-pulse-http-{stage_env}",
+            cors_preflight=apigwv2.CorsPreflightOptions(
+                allow_origins=[
+                    "http://localhost:3000",
+                    "http://127.0.0.1:3000",
+                    "https://*",
+                ],
+                allow_methods=[
+                    apigwv2.CorsHttpMethod.GET,
+                    apigwv2.CorsHttpMethod.POST,
+                    apigwv2.CorsHttpMethod.PUT,
+                    apigwv2.CorsHttpMethod.OPTIONS,
+                ],
+                allow_headers=["*"],
+                max_age=Duration.hours(1),
+            ),
+        )
+
+        upload_integration = apigwv2_integrations.HttpLambdaIntegration(
+            "UploadUrlIntegration", self.upload_url_fn
+        )
+        self.http_api.add_routes(
+            path="/api/upload-url",
+            methods=[apigwv2.HttpMethod.POST],
+            integration=upload_integration,
+        )
+        self.http_api.add_routes(
+            path="/api/health",
+            methods=[apigwv2.HttpMethod.GET],
+            integration=upload_integration,
+        )
+
+        # ---------------------------------------------------------------------
+        # 4B. Phase 2: Multimodal AI Lambda + Linux ffmpeg Layer (`/api/ai/*`)
+        # ---------------------------------------------------------------------
+        ffmpeg_layer_zip = LAYERS_DIR / "ffmpeg_linux_x64.zip"
+        if not ffmpeg_layer_zip.exists():
+            from scripts.build_ffmpeg_layer import build_ffmpeg_layer_zip
+
+            ffmpeg_layer_zip = build_ffmpeg_layer_zip()
+
+        self.ffmpeg_layer = _lambda.LayerVersion(
+            self,
+            "StaticFfmpegLayer",
+            layer_version_name=f"karkhana-ffmpeg-{stage_env}",
+            code=_lambda.Code.from_asset(str(ffmpeg_layer_zip)),
+            compatible_runtimes=[_lambda.Runtime.PYTHON_3_12],
+            compatible_architectures=[_lambda.Architecture.X86_64],
+            description="Static Linux x86_64 ffmpeg (imageio-ffmpeg) for .webm -> 16kHz .wav transcoding",
+        )
+
+        multimodal_bundle = _build_multimodal_bundle_zip()
+        self.multimodal_ai_fn = _lambda.Function(
+            self,
+            "MultimodalAiHandlerFn",
+            function_name=f"karkhana-multimodal-ai-{stage_env}",
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            architecture=_lambda.Architecture.X86_64,
+            handler="index.handler",
+            code=_lambda.Code.from_asset(str(multimodal_bundle)),
+            layers=[self.ffmpeg_layer],
+            memory_size=1024,
+            timeout=Duration.seconds(30),
+            log_retention=logs.RetentionDays.ONE_WEEK,
+            environment={
+                "S3_MEDIA_BUCKET": self.media_bucket.bucket_name,
+                "BEDROCK_MODEL_ID": "global.amazon.nova-2-lite-v1:0",
+                "BEDROCK_STT_MODEL_ID": "mistral.voxtral-small-24b-2507",
+                "TRANSCRIBE_LANGUAGE_CODE": "ur-PK",
+            },
+        )
+        self.media_bucket.grant_read(self.multimodal_ai_fn)
+        self.multimodal_ai_fn.add_to_role_policy(
+            iam.PolicyStatement(
+                sid="AllowBedrockNovaAndVoxtralConverse",
+                actions=[
+                    "bedrock:InvokeModel",
+                    "bedrock:InvokeModelWithResponseStream",
+                ],
+                resources=[
+                    "arn:aws:bedrock:*::foundation-model/amazon.nova-*",
+                    "arn:aws:bedrock:*::foundation-model/mistral.voxtral-*",
+                    f"arn:aws:bedrock:*:{self.account}:inference-profile/*amazon.nova-*",
+                ],
+            )
+        )
+
+        multimodal_integration = apigwv2_integrations.HttpLambdaIntegration(
+            "MultimodalAiIntegration", self.multimodal_ai_fn
+        )
+        for ai_route in (
+            "/api/ai/transcribe",
+            "/api/ai/inspect-defect",
+            "/api/ai/parse-floor-event",
+            "/api/ai/extract-bootstrap",
+        ):
+            self.http_api.add_routes(
+                path=ai_route,
+                methods=[apigwv2.HttpMethod.POST],
+                integration=multimodal_integration,
+            )
+
+        # ---------------------------------------------------------------------
+        # 5. AWS Step Functions Standard Workflow (`waitForTaskToken` HITL)
+        # ---------------------------------------------------------------------
+        self.hitl_register_token_fn = _lambda.Function(
+            self,
+            "HitlRegisterTokenFn",
+            function_name=f"karkhana-hitl-register-token-{stage_env}",
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            handler="index.handler",
+            code=_lambda.Code.from_asset(str(LAMBDAS_DIR / "hitl_register_token")),
+            memory_size=256,
+            timeout=Duration.seconds(15),
+            log_retention=logs.RetentionDays.ONE_WEEK,
+            environment={
+                "DDB_APPROVALS_TABLE": self.approvals_table.table_name,
+            },
+        )
+        self.approvals_table.grant_read_write_data(self.hitl_register_token_fn)
+
+        hitl_asl = {
+            "Comment": "Karkhana Pulse Standard HITL Approval Workflow (Lambda .waitForTaskToken)",
+            "StartAt": "SettleInitialWrite",
+            "States": {
+                "SettleInitialWrite": {
+                    "Type": "Wait",
+                    "Seconds": 1,
+                    "Next": "WaitForOwnerApproval",
+                },
+                "WaitForOwnerApproval": {
+                    "Type": "Task",
+                    "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+                    "Parameters": {
+                        "FunctionName": self.hitl_register_token_fn.function_arn,
+                        "Payload": {
+                            "approval.$": "$",
+                            "taskToken.$": "$$.Task.Token",
+                            "stepFunctionExecutionArn.$": "$$.Execution.Id",
+                        },
+                    },
+                    "TimeoutSeconds": 86400,
+                    "ResultPath": "$.callbackResult",
+                    "Next": "FinalizeApprovedDecision",
+                    "Catch": [
+                        {
+                            "ErrorEquals": ["OwnerRejectedApproval"],
+                            "ResultPath": "$.rejectionError",
+                            "Next": "MarkRejectedDecision",
+                        }
+                    ],
+                },
+                "FinalizeApprovedDecision": {
+                    "Type": "Task",
+                    "Resource": "arn:aws:states:::dynamodb:updateItem",
+                    "Parameters": {
+                        "TableName": self.approvals_table.table_name,
+                        "Key": {
+                            "approvalId": {"S.$": "$.approvalId"},
+                        },
+                        "UpdateExpression": (
+                            "SET #st = :newStatus, resolvedAt = :resolvedAt REMOVE taskToken"
+                        ),
+                        "ExpressionAttributeNames": {
+                            "#st": "status",
+                        },
+                        "ExpressionAttributeValues": {
+                            ":newStatus": {"S.$": "$.callbackResult.status"},
+                            ":resolvedAt": {"S.$": "$.callbackResult.resolvedAt"},
+                        },
+                    },
+                    "ResultPath": None,
+                    "Next": "ApprovalWorkflowSucceeded",
+                },
+                "MarkRejectedDecision": {
+                    "Type": "Task",
+                    "Resource": "arn:aws:states:::dynamodb:updateItem",
+                    "Parameters": {
+                        "TableName": self.approvals_table.table_name,
+                        "Key": {
+                            "approvalId": {"S.$": "$.approvalId"},
+                        },
+                        "UpdateExpression": (
+                            "SET #st = :rejectedStatus, "
+                            "resolvedAt = if_not_exists(resolvedAt, :enteredAt) "
+                            "REMOVE taskToken"
+                        ),
+                        "ExpressionAttributeNames": {
+                            "#st": "status",
+                        },
+                        "ExpressionAttributeValues": {
+                            ":rejectedStatus": {"S": "REJECTED"},
+                            ":enteredAt": {"S.$": "$$.State.EnteredTime"},
+                        },
+                    },
+                    "ResultPath": None,
+                    "Next": "ApprovalWorkflowRejected",
+                },
+                "ApprovalWorkflowSucceeded": {
+                    "Type": "Succeed",
+                },
+                "ApprovalWorkflowRejected": {
+                    "Type": "Succeed",
+                },
+            },
+        }
+
+        self.hitl_state_machine = sfn.StateMachine(
+            self,
+            "HitlApprovalStateMachine",
+            state_machine_name=f"karkhana-hitl-{stage_env}",
+            state_machine_type=sfn.StateMachineType.STANDARD,
+            definition_body=sfn.DefinitionBody.from_string(json.dumps(hitl_asl)),
+            timeout=Duration.hours(24),
+        )
+        self.hitl_register_token_fn.grant_invoke(self.hitl_state_machine)
+        self.approvals_table.grant_read_write_data(self.hitl_state_machine)
+
+        # ---------------------------------------------------------------------
+        # 6. Scoped Least-Privilege IAM Dev User for Partner B (`STORAGE_MODE=aws`)
+        # ---------------------------------------------------------------------
+        self.partner_b_user = iam.User(
+            self,
+            "PartnerBDevUser",
+            user_name=f"karkhana-partner-b-{stage_env}",
+        )
+
+        partner_b_policy = iam.ManagedPolicy(
+            self,
+            "PartnerBScopedManagedPolicy",
+            managed_policy_name=f"KarkhanaPartnerBScopedAccess-{stage_env}",
+            statements=[
+                iam.PolicyStatement(
+                    sid="ScopedS3Media",
+                    actions=[
+                        "s3:GetObject",
+                        "s3:PutObject",
+                        "s3:DeleteObject",
+                        "s3:ListBucket",
+                    ],
+                    resources=[
+                        self.media_bucket.bucket_arn,
+                        f"{self.media_bucket.bucket_arn}/*",
+                    ],
+                ),
+                iam.PolicyStatement(
+                    sid="ScopedDynamoDB",
+                    actions=[
+                        "dynamodb:GetItem",
+                        "dynamodb:PutItem",
+                        "dynamodb:UpdateItem",
+                        "dynamodb:DeleteItem",
+                        "dynamodb:Query",
+                        "dynamodb:Scan",
+                        "dynamodb:BatchGetItem",
+                        "dynamodb:BatchWriteItem",
+                        "dynamodb:DescribeTable",
+                    ],
+                    resources=[
+                        f"arn:aws:dynamodb:{self.region}:{self.account}:table/Karkhana*-{stage_env}"
+                    ],
+                ),
+                iam.PolicyStatement(
+                    sid="ScopedStepFunctions",
+                    actions=[
+                        "states:StartExecution",
+                        "states:SendTaskSuccess",
+                        "states:SendTaskFailure",
+                        "states:DescribeStateMachine",
+                        "states:DescribeExecution",
+                        "states:GetExecutionHistory",
+                        "states:StopExecution",
+                    ],
+                    resources=[
+                        self.hitl_state_machine.state_machine_arn,
+                        f"arn:aws:states:{self.region}:{self.account}:execution:karkhana-hitl-{stage_env}:*",
+                    ],
+                ),
+                iam.PolicyStatement(
+                    sid="ScopedBedrock",
+                    actions=[
+                        "bedrock:InvokeModel",
+                        "bedrock:InvokeModelWithResponseStream",
+                    ],
+                    resources=[
+                        "arn:aws:bedrock:*::foundation-model/amazon.nova-*",
+                        "arn:aws:bedrock:*::foundation-model/mistral.voxtral-*",
+                        f"arn:aws:bedrock:*:{self.account}:inference-profile/*amazon.nova-*",
+                    ],
+                ),
+                iam.PolicyStatement(
+                    sid="ScopedWsAndAiLambda",
+                    actions=[
+                        "execute-api:ManageConnections",
+                        "lambda:InvokeFunction",
+                    ],
+                    resources=[
+                        f"arn:aws:execute-api:{self.region}:{self.account}:{self.ws_api.api_id}/live/POST/@connections/*",
+                        self.multimodal_ai_fn.function_arn,
+                    ],
+                ),
+            ],
+        )
+        self.partner_b_user.add_managed_policy(partner_b_policy)
+
+        # ---------------------------------------------------------------------
+        # 7. CloudFormation Outputs (1-to-1 Mapping to `.env.example`)
+        # ---------------------------------------------------------------------
+        http_base_url = (self.http_api.url or "").rstrip("/")
+
+        CfnOutput(self, "AwsRegion", value=self.region)
+        CfnOutput(self, "BedrockModelId", value="global.amazon.nova-2-lite-v1:0")
+        CfnOutput(self, "BedrockSttModelId", value="mistral.voxtral-small-24b-2507")
+        CfnOutput(self, "S3MediaBucket", value=self.media_bucket.bucket_name)
+        CfnOutput(self, "DdbOrdersTable", value=self.orders_table.table_name)
+        CfnOutput(self, "DdbWorkersStockTable", value=self.workers_stock_table.table_name)
+        CfnOutput(self, "DdbFloorEventsTable", value=self.floor_events_table.table_name)
+        CfnOutput(self, "DdbApprovalsTable", value=self.approvals_table.table_name)
+        CfnOutput(self, "DdbWsConnectionsTable", value=self.ws_connections_table.table_name)
+        CfnOutput(self, "StepFunctionsHitlArn", value=self.hitl_state_machine.state_machine_arn)
+        CfnOutput(self, "NextPublicApiUrl", value=http_base_url)
+        CfnOutput(self, "NextPublicWsUrl", value=self.ws_stage.url)
+        CfnOutput(self, "PartnerBIamUserName", value=self.partner_b_user.user_name)
+        CfnOutput(self, "MultimodalAiFunctionName", value=self.multimodal_ai_fn.function_name)
