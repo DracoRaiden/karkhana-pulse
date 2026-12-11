@@ -67,7 +67,7 @@ export function LandingNav() {
         </nav>
 
         <MagneticButton
-          href="/owner?tour=start"
+          href="/demo"
           className="min-h-12 shrink-0 items-center rounded-xl bg-[#065F46] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#047857] sm:px-5 sm:text-base"
         >
           <span>Open Live App</span>

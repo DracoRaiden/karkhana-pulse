@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
   Camera,
@@ -22,6 +23,9 @@ import {
   requestUploadUrl,
   uploadFileToPresignedUrl,
 } from "@/lib/api";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
+
+const formatInt = (v: number) => `${Math.round(v)}`;
 
 type BootstrapMode = "sample" | "chat" | "parchi";
 
@@ -56,6 +60,7 @@ export function BootstrapPanel({
   onViewTwin,
   onError,
 }: BootstrapPanelProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [mode, setMode] = useState<BootstrapMode>("sample");
   const [previewExpanded, setPreviewExpanded] = useState<boolean>(false);
 
@@ -196,9 +201,9 @@ export function BootstrapPanel({
   };
 
   return (
-    <div className="mt-6 space-y-6">
+    <div className="space-y-6">
       {/* Main Bootstrap Card */}
-      <section className="rounded-2xl border border-[#E2DFD7] bg-white p-6 shadow-xs sm:p-8">
+      <section className="rounded-2xl border border-[#E2DFD7] bg-white p-6 shadow-2xs sm:p-8">
         <div className="flex flex-col gap-4 border-b border-[#EFECE4] pb-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-1 text-sm font-semibold text-[#065F46]">
@@ -615,7 +620,11 @@ export function BootstrapPanel({
 
         {/* Extraction Progress */}
         {isRunning && (
-          <div className="animate-fade-up mt-6 rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] p-5">
+          <motion.div
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mt-6 rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] p-5"
+          >
             <div className="flex items-center gap-2.5 text-base font-bold text-[#065F46]">
               <Loader2 className="h-5 w-5 animate-spin" />
               <span>Day-0 Extraction Pipeline Running…</span>
@@ -631,14 +640,19 @@ export function BootstrapPanel({
                       done
                         ? "border-[#A7F3D0] bg-white text-[#047857]"
                         : current
-                          ? "border-[#065F46] bg-white text-[#111827] shadow-xs"
+                          ? "border-[#065F46] bg-white text-[#111827] shadow-xs ring-2 ring-[#065F46]/15"
                           : "border-[#E2DFD7] bg-white/60 text-[#4B5563]"
                     }`}
                   >
                     {done ? (
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-[#047857]" />
                     ) : current ? (
-                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#065F46]" />
+                      <span className="relative flex h-3.5 w-3.5 shrink-0">
+                        {!prefersReducedMotion && (
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#065F46] opacity-75" />
+                        )}
+                        <span className="relative inline-flex h-3.5 w-3.5 rounded-full bg-[#065F46]" />
+                      </span>
                     ) : (
                       <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#CFCBC0] font-mono text-xs">
                         {idx + 1}
@@ -649,13 +663,18 @@ export function BootstrapPanel({
                 );
               })}
             </ol>
-          </div>
+          </motion.div>
         )}
       </section>
 
       {/* Result Summary Banner */}
       {result && !isRunning && (
-        <section className="animate-fade-up rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] p-6 shadow-xs">
+        <motion.section
+          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28 }}
+          className="rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] p-6 shadow-xs"
+        >
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div className="flex items-start gap-3.5">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#065F46] text-white">
@@ -689,7 +708,7 @@ export function BootstrapPanel({
             <div className="rounded-xl border border-[#A7F3D0] bg-white p-4">
               <p className="text-sm font-medium text-[#4B5563]">Orders Seeded</p>
               <p className="mt-1 font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
-                {result.ordersSeeded}
+                <AnimatedNumber value={result.ordersSeeded} format={formatInt} />
               </p>
             </div>
             <div className="rounded-xl border border-[#A7F3D0] bg-white p-4">
@@ -697,7 +716,7 @@ export function BootstrapPanel({
                 Karigars Seeded
               </p>
               <p className="mt-1 font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
-                {result.workersSeeded}
+                <AnimatedNumber value={result.workersSeeded} format={formatInt} />
               </p>
             </div>
             <div className="rounded-xl border border-[#A7F3D0] bg-white p-4">
@@ -705,11 +724,11 @@ export function BootstrapPanel({
                 Stock SKUs Seeded
               </p>
               <p className="mt-1 font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
-                {result.stockSeeded}
+                <AnimatedNumber value={result.stockSeeded} format={formatInt} />
               </p>
             </div>
           </div>
-        </section>
+        </motion.section>
       )}
     </div>
   );

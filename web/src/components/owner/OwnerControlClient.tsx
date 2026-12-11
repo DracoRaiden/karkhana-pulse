@@ -1,13 +1,21 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import {
+  Activity,
   AlertTriangle,
-  BellRing,
-  Compass,
+  ArrowRight,
+  CheckCircle2,
+  ClipboardCheck,
   Kanban,
+  Loader2,
+  Play,
+  QrCode,
   RefreshCw,
-  UploadCloud,
+  RotateCcw,
+  Settings,
+  Smartphone,
   Wallet,
 } from "lucide-react";
 import type {
@@ -24,27 +32,23 @@ import {
   uploadFileToPresignedUrl,
 } from "@/lib/api";
 import { DEMO_SCENARIOS } from "@/lib/demoScenarios";
-import { formatPkr, formatTimePkt } from "@/lib/format";
+import { formatPkr } from "@/lib/format";
 import { ValueKpiStrip } from "@/components/owner/ValueKpiStrip";
-import { ProfitShieldBanner } from "@/components/owner/ProfitShieldBanner";
 import { KanbanBoard } from "@/components/owner/KanbanBoard";
 import { OrderDetailDrawer } from "@/components/owner/OrderDetailDrawer";
-import { HitlApprovalDrawer } from "@/components/owner/HitlApprovalDrawer";
-import { BootstrapPanel } from "@/components/owner/BootstrapPanel";
+import { ApprovalsPanel } from "@/components/owner/ApprovalsPanel";
 import { KarigarWagesStockPanel } from "@/components/owner/KarigarWagesStockPanel";
-import { WelcomeOnboardingModal } from "@/components/owner/WelcomeOnboardingModal";
-import {
-  GuidedMissionBar,
-  type MissionStep,
-} from "@/components/owner/GuidedMissionBar";
-import {
-  AnimatedSegmentedControl,
-  type SegmentedOption,
-} from "@/components/motion/AnimatedSegmentedControl";
+import { BootstrapPanel } from "@/components/owner/BootstrapPanel";
+import { FloorQrModal } from "@/components/shared/FloorQrModal";
 
-type OwnerTab = "twin" | "wages-stock" | "bootstrap";
+type OwnerPanel = "orders" | "approvals" | "wages-stock" | "setup";
 
-const WELCOME_SESSION_KEY = "karkhana_owner_welcome_seen_v1";
+const PANEL_TITLES: Record<OwnerPanel, string> = {
+  orders: "Orders",
+  approvals: "Approvals",
+  "wages-stock": "Wages & Stock",
+  setup: "Setup",
+};
 
 export function OwnerControlClient() {
   const {
@@ -59,63 +63,47 @@ export function OwnerControlClient() {
     pushToast,
   } = useWorkshopSync();
 
-  const [activeTab, setActiveTab] = useState<OwnerTab>("twin");
-  const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
-  const [drawerInitialTab, setDrawerInitialTab] = useState<
-    "pending" | "resolved" | undefined
-  >(undefined);
+  const [activePanel, setActivePanel] = useState<OwnerPanel>("orders");
   const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
+  const [approvalsInitialTab, setApprovalsInitialTab] = useState<
+    "pending" | "history" | undefined
+  >(undefined);
   const [selectedOrderCode, setSelectedOrderCode] = useState<string | null>(
     null,
   );
-
-  // Onboarding & Guided 3-Step Mission state
-  const [welcomeOpen, setWelcomeOpen] = useState<boolean>(false);
-  const [missionBarVisible, setMissionBarVisible] = useState<boolean>(true);
-  const [userAdvancedToStep2, setUserAdvancedToStep2] =
-    useState<boolean>(false);
   const [isSimulatingCrisis, setIsSimulatingCrisis] = useState<boolean>(false);
+  const [qrOpen, setQrOpen] = useState<boolean>(false);
 
-  // Detect `/owner?tour=start` or first visit in session, plus `karkhana:open-guide` listener
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const tourRequested = params.get("tour") === "start";
-    const alreadySeen = window.sessionStorage.getItem(WELCOME_SESSION_KEY);
-
-    if (tourRequested || !alreadySeen) {
-      setWelcomeOpen(true);
-      setMissionBarVisible(true);
-      window.sessionStorage.setItem(WELCOME_SESSION_KEY, "1");
-    }
-
-    const onOpenGuide = () => {
-      setMissionBarVisible(true);
-      setWelcomeOpen(true);
-    };
-    window.addEventListener("karkhana:open-guide", onOpenGuide);
-    return () => {
-      window.removeEventListener("karkhana:open-guide", onOpenGuide);
-    };
-  }, []);
-
-  const threatenedOrders = useMemo(() => {
-    const orders = state?.orders ?? [];
-    return orders.filter(
-      (o) => o.status === "AT_RISK" || o.status === "DELAYED",
-    );
-  }, [state?.orders]);
-
-  const pendingApprovals = state?.pendingApprovals ?? [];
-  const resolvedApprovals = state?.resolvedApprovals ?? [];
-  const workersCount = state?.workers.length ?? 0;
-  const stockCount = state?.stock.length ?? 0;
-  const lowStockCount = useMemo(
-    () =>
-      (state?.stock ?? []).filter((s) => s.currentQty < s.reorderThreshold)
-        .length,
-    [state?.stock],
+  const pendingApprovals = useMemo(
+    () => state?.pendingApprovals ?? [],
+    [state?.pendingApprovals],
   );
+  const resolvedApprovals = useMemo(
+    () => state?.resolvedApprovals ?? [],
+    [state?.resolvedApprovals],
+  );
+  const allApprovals = useMemo(
+    () => [...pendingApprovals, ...resolvedApprovals],
+    [pendingApprovals, resolvedApprovals],
+  );
+
+  const threatenedOrders = useMemo(
+    () =>
+      (state?.orders ?? []).filter(
+        (o) => o.status === "DELAYED" || o.status === "AT_RISK",
+      ),
+    [state?.orders],
+  );
+
+  const hasLowStockOrHold = useMemo(() => {
+    const lowStock = (state?.stock ?? []).some(
+      (s) => s.currentQty < s.reorderThreshold,
+    );
+    const wageHold = (state?.workers ?? []).some(
+      (w) => w.pendingReworkHoldPkr > 0,
+    );
+    return lowStock || wageHold;
+  }, [state?.stock, state?.workers]);
 
   const selectedOrder: Order | null = useMemo(() => {
     if (!selectedOrderCode || !state?.orders) return null;
@@ -124,51 +112,35 @@ export function OwnerControlClient() {
     );
   }, [selectedOrderCode, state?.orders]);
 
-  // Dynamically derive the guided mission step from live workshop state
-  const missionStep: MissionStep = useMemo(() => {
-    if (pendingApprovals.length > 0) return 3;
-    if ((state?.pkrSavedToday ?? 0) > 12500) return 4;
-    if (userAdvancedToStep2) return 2;
-    return 1;
-  }, [pendingApprovals.length, state?.pkrSavedToday, userAdvancedToStep2]);
+  const pkrAtRisk = state?.pkrAtRisk ?? 0;
 
-  const openApprovalsDrawer = (
+  const openApprovalsPanel = (
     approvalId?: string,
-    tab?: "pending" | "resolved",
+    tab?: "pending" | "history",
   ) => {
     setFocusApprovalId(approvalId ?? null);
-    setDrawerInitialTab(tab);
-    setDrawerOpen(true);
+    setApprovalsInitialTab(tab);
+    setActivePanel("approvals");
   };
 
-  const handleCloseDrawer = () => {
-    setDrawerOpen(false);
-    setFocusApprovalId(null);
-    setDrawerInitialTab(undefined);
-  };
-
-  const handleOpenFloorQr = () => {
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("karkhana:open-floor-qr"));
-    }
-  };
-
-  // One-click real Scenario 1 pipeline right from Owner Mission Bar
   const handleSimulateFloorCrisis = async () => {
     if (isSimulatingCrisis) return;
     const scenario = DEMO_SCENARIOS[0];
     setIsSimulatingCrisis(true);
 
     try {
-      let uploadedSampleKey: string | null = null;
+      let uploadedImageKey: string | null = scenario.request.imageS3Key ?? null;
+
       if (scenario.samplePhotoPath) {
         try {
           const res = await fetch(scenario.samplePhotoPath);
           if (res.ok) {
             const blob = await res.blob();
             const contentType = blob.type || "image/png";
+            const filename =
+              scenario.samplePhotoPath.split("/").pop() || "oil_stain_polo.png";
             const presigned = await requestUploadUrl({
-              filename: "oil_stain_polo.png",
+              filename,
               contentType,
               mediaType: "image",
             });
@@ -177,16 +149,16 @@ export function OwnerControlClient() {
               blob,
               contentType,
             );
-            uploadedSampleKey = presigned.s3Key;
+            uploadedImageKey = presigned.s3Key;
           }
         } catch {
-          uploadedSampleKey = null;
+          uploadedImageKey = null;
         }
       }
 
       const response = await submitFloorEvent({
         ...scenario.request,
-        imageS3Key: uploadedSampleKey,
+        imageS3Key: uploadedImageKey,
       });
 
       const affectedCodes: string[] = [];
@@ -201,21 +173,31 @@ export function OwnerControlClient() {
       }
 
       applySnapshot(response.updatedState, affectedCodes);
-      setActiveTab("twin");
 
+      const createdCount = response.createdApprovals.length;
       pushToast({
-        title: "Floor crisis received from Stitching Line 1",
+        title:
+          createdCount > 0
+            ? `Floor crisis received · ${createdCount} approval${createdCount > 1 ? "s" : ""} ready`
+            : "Floor crisis processed",
         description:
           response.rippleImpact?.summary ??
-          "ORD-402 delayed — open Approvals Queue to protect PKR 43,320.",
+          "ORD-402 updated with rescue options in Approvals.",
         tone: "warning",
-        durationMs: 6000,
+        durationMs: 5500,
+        action:
+          createdCount > 0 && activePanel !== "approvals"
+            ? {
+                label: "Review Approvals",
+                onClick: () => openApprovalsPanel(undefined, "pending"),
+              }
+            : undefined,
       });
     } catch (err) {
       const detail =
         err instanceof ApiError
           ? err.detail
-          : "Could not trigger floor crisis simulation.";
+          : "Could not simulate floor crisis.";
       pushToast({
         title: "Simulation failed",
         description: detail,
@@ -224,27 +206,6 @@ export function OwnerControlClient() {
     } finally {
       setIsSimulatingCrisis(false);
     }
-  };
-
-  const handleResetAndRewind = async () => {
-    const ok = await resetDemo();
-    if (ok) {
-      setUserAdvancedToStep2(false);
-      setActiveTab("twin");
-    }
-  };
-
-  const handleBootstrapped = (response: BootstrapResponse) => {
-    applySnapshot(
-      response.state,
-      response.state.orders.map((o) => o.orderCode),
-    );
-    pushToast({
-      title: "Digital Production Twin Seeded",
-      description: `${response.ordersSeeded} orders, ${response.workersSeeded} karigars, and ${response.stockSeeded} stock SKUs are now live.`,
-      tone: "success",
-      durationMs: 5000,
-    });
   };
 
   const handleApprovalDecision = async (
@@ -267,16 +228,16 @@ export function OwnerControlClient() {
       } else {
         const netMsg =
           response.approval.netPkrSaved > 0
-            ? `${formatPkr(response.approval.netPkrSaved)} net added to PKR Protected Today.`
-            : "Workshop twin updated and dispatch instructions logged.";
+            ? `${formatPkr(response.approval.netPkrSaved)} net added to PKR Protected.`
+            : "Workshop orders and instructions updated.";
         pushToast({
           title:
             req.decision === "EDIT_APPROVE"
               ? "Edited & Approved"
-              : "Recovery Approved",
+              : "Action Approved",
           description: netMsg,
           tone: "success",
-          durationMs: 5000,
+          durationMs: 4800,
         });
       }
     } catch (err) {
@@ -285,246 +246,481 @@ export function OwnerControlClient() {
           ? err.detail
           : "Could not submit approval decision.";
       pushToast({
-        title: "Approval decision failed",
+        title: "Approval failed",
         description: detail,
         tone: "error",
       });
     }
   };
 
-  const ownerTabOptions = useMemo<SegmentedOption<OwnerTab>[]>(
-    () => [
-      {
-        value: "twin",
-        label: "Production Twin",
-        icon: <Kanban className="h-4 w-4" />,
-      },
-      {
-        value: "wages-stock",
-        label: "Wages & Stock",
-        icon: <Wallet className="h-4 w-4" />,
-        badge:
-          lowStockCount > 0 ? (
-            <span
-              className={`rounded-full px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
-                activeTab === "wages-stock"
-                  ? "bg-white/20 text-white"
-                  : "bg-[#FEF3C7] text-[#B45309]"
-              }`}
-            >
-              {lowStockCount} low
-            </span>
-          ) : undefined,
-      },
-      {
-        value: "bootstrap",
-        label: "Day-0 Bootstrap",
-        icon: <UploadCloud className="h-4 w-4" />,
-      },
-    ],
-    [lowStockCount, activeTab],
-  );
+  const handleBootstrapped = (response: BootstrapResponse) => {
+    applySnapshot(
+      response.state,
+      response.state.orders.map((o) => o.orderCode),
+    );
+    pushToast({
+      title: "Workshop data imported",
+      description: `${response.ordersSeeded} orders, ${response.workersSeeded} karigars, and ${response.stockSeeded} stock SKUs are live.`,
+      tone: "success",
+      durationMs: 5000,
+    });
+  };
+
+  const handleResetDemo = async () => {
+    const ok = await resetDemo();
+    if (ok) {
+      setFocusApprovalId(null);
+      setApprovalsInitialTab(undefined);
+    }
+  };
+
+  const navItems: {
+    id: OwnerPanel;
+    label: string;
+    mobileLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: "orders", label: "Orders", mobileLabel: "Orders", icon: Kanban },
+    {
+      id: "approvals",
+      label: "Approvals",
+      mobileLabel: "Approvals",
+      icon: ClipboardCheck,
+    },
+    {
+      id: "wages-stock",
+      label: "Wages & Stock",
+      mobileLabel: "Wages",
+      icon: Wallet,
+    },
+    { id: "setup", label: "Setup", mobileLabel: "Setup", icon: Settings },
+  ];
+
+  // Conditional 1-Line Alert Strip text for Orders panel
+  const primaryThreatCode = threatenedOrders[0]?.orderCode ?? "ORD-402";
+  const pendingCount = pendingApprovals.length;
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 lg:pt-8">
-      {/* Calm Owner Header */}
-      <div className="flex flex-col gap-4 border-b border-[#E2DFD7] pb-5 md:flex-row md:items-end md:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-2xl font-bold tracking-tight text-[#111827] sm:text-3xl">
-              Owner Control Room
-            </h1>
-            {state?.lastUpdated && (
-              <span className="rounded-full border border-[#E2DFD7] bg-white px-3 py-0.5 font-mono text-sm font-medium text-[#4B5563] tabular-nums">
-                Synced {formatTimePkt(state.lastUpdated)} PKT
-              </span>
-            )}
-          </div>
-          <p className="mt-1.5 text-base text-[#374151]">
-            Al-Faisal Stitching Unit · Live Production Twin &amp; Human-in-the-Loop
-            Decisions
+    <div className="flex min-h-[100dvh] w-full bg-[#F7F6F2] text-[#111827]">
+      {/* DESKTOP FIXED LEFT SIDEBAR (248px, lg+) */}
+      <aside className="hidden w-[248px] shrink-0 flex-col border-r border-[#E2DFD7] bg-white lg:sticky lg:top-0 lg:flex lg:h-[100dvh]">
+        {/* Brand */}
+        <div className="flex h-16 items-center border-b border-[#EFECE4] px-5">
+          <Link
+            href="/"
+            className="group flex min-h-11 items-center gap-2.5 focus:outline-none"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#065F46] text-white shadow-xs transition-transform group-hover:scale-[1.03]">
+              <Activity className="h-4 w-4 text-[#A7F3D0]" strokeWidth={2.4} />
+            </span>
+            <span className="text-base font-bold tracking-tight text-[#111827]">
+              Karkhana <span className="text-[#065F46]">Pulse</span>
+            </span>
+          </Link>
+        </div>
+
+        {/* 4 Focused Panel Nav Items */}
+        <nav aria-label="Owner workspace" className="flex-1 space-y-1 p-3">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activePanel === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setFocusApprovalId(null);
+                  setApprovalsInitialTab(undefined);
+                  setActivePanel(item.id);
+                }}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3.5 text-left text-[15px] font-medium transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[#ECFDF5] font-semibold text-[#065F46]"
+                    : "text-[#374151] hover:bg-[#F7F6F2] hover:text-[#111827]"
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Icon
+                    className={`h-[18px] w-[18px] shrink-0 ${
+                      active ? "text-[#065F46]" : "text-[#4B5563]"
+                    }`}
+                  />
+                  <span>{item.label}</span>
+                </span>
+
+                {item.id === "approvals" && pendingCount > 0 && (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#B45309] px-1.5 font-mono text-xs font-bold text-white tabular-nums">
+                    {pendingCount}
+                  </span>
+                )}
+
+                {item.id === "wages-stock" && hasLowStockOrHold && (
+                  <span
+                    className="h-2 w-2 rounded-full bg-[#B45309]"
+                    aria-label="Needs attention"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Sidebar Footer */}
+        <div className="space-y-2.5 border-t border-[#EFECE4] p-4">
+          <Link
+            href="/floor"
+            className="inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] px-3.5 text-sm font-semibold text-[#111827] transition-colors hover:border-[#065F46]/40 hover:bg-[#ECFDF5] hover:text-[#065F46]"
+          >
+            <span className="flex items-center gap-2">
+              <Smartphone className="h-4 w-4 text-[#065F46]" />
+              <span>Switch to Floor App</span>
+            </span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+
+          <button
+            type="button"
+            onClick={handleResetDemo}
+            disabled={isResetting}
+            className="inline-flex min-h-10 w-full items-center gap-2 rounded-xl px-2.5 text-sm font-medium text-[#4B5563] transition-colors hover:bg-[#F7F6F2] hover:text-[#111827] disabled:opacity-60 cursor-pointer"
+          >
+            <RotateCcw
+              className={`h-4 w-4 ${isResetting ? "animate-spin" : ""}`}
+            />
+            <span>{isResetting ? "Resetting Demo…" : "Reset Demo Data"}</span>
+          </button>
+
+          <p className="px-2.5 pt-1 text-[13px] text-[#4B5563]">
+            Synthetic Data · Al-Faisal Unit
           </p>
         </div>
+      </aside>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {!missionBarVisible && (
-            <button
-              type="button"
-              onClick={() => setMissionBarVisible(true)}
-              className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#E2DFD7] bg-white px-4 text-base font-semibold text-[#111827] transition-colors hover:border-[#065F46]/40 hover:bg-[#ECFDF5] cursor-pointer"
+      {/* RIGHT COLUMN: Mobile Top Bar + Active Panel Content + Mobile Bottom Nav */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* MOBILE SLIM TOP BAR (56px, < lg) */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-[#E2DFD7] bg-white/95 px-4 backdrop-blur-xs lg:hidden">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link
+              href="/"
+              aria-label="Karkhana Pulse Home"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#065F46] text-white"
             >
-              <Compass className="h-5 w-5 text-[#065F46]" />
-              <span>Show Guide</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => openApprovalsDrawer()}
-            className={`inline-flex min-h-12 items-center gap-2 rounded-xl px-5 text-base font-semibold shadow-xs transition-all cursor-pointer ${
-              pendingApprovals.length > 0
-                ? "bg-[#B45309] text-white hover:bg-[#92400E]"
-                : "bg-[#065F46] text-white hover:bg-[#047857]"
-            }`}
-          >
-            <BellRing className="h-5 w-5" />
-            <span>Approvals ({pendingApprovals.length})</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Guided 3-Step Interactive Mission Bar */}
-      <GuidedMissionBar
-        visible={missionBarVisible}
-        step={missionStep}
-        ordersCount={state?.orders.length ?? 6}
-        pkrSavedToday={state?.pkrSavedToday ?? 12500}
-        pkrAtRisk={state?.pkrAtRisk ?? 0}
-        pendingCount={pendingApprovals.length}
-        isSimulatingCrisis={isSimulatingCrisis}
-        isResetting={isResetting}
-        onAdvanceToCrisis={() => setUserAdvancedToStep2(true)}
-        onSimulateCrisis={handleSimulateFloorCrisis}
-        onOpenFloorQr={handleOpenFloorQr}
-        onOpenApprovals={(tab) => openApprovalsDrawer(undefined, tab)}
-        onOpenBootstrap={() => setActiveTab("bootstrap")}
-        onOpenWagesStock={() => setActiveTab("wages-stock")}
-        onResetDemo={handleResetAndRewind}
-        onDismiss={() => setMissionBarVisible(false)}
-      />
-
-      {/* Clean Module Tab Bar with Spring-Gliding Active Pill */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <AnimatedSegmentedControl
-          options={ownerTabOptions}
-          value={activeTab}
-          onChange={setActiveTab}
-          layoutId="owner-module-tab-pill"
-          ariaLabel="Owner control modules"
-          className="max-w-full gap-1.5 rounded-2xl border border-[#E2DFD7] bg-white p-1.5"
-          buttonClassName="min-h-11 rounded-xl px-4 text-sm font-semibold sm:text-base"
-        />
-
-        <p className="hidden text-sm font-medium text-[#4B5563] md:block">
-          Click any order card to inspect karigars, penalties &amp; floor events
-        </p>
-      </div>
-
-      {/* API Offline Banner */}
-      {error && !state && (
-        <div className="mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#FECDD3] bg-[#FFF1F2] p-5 sm:flex-row sm:items-center">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#BE123C]" />
-            <div>
-              <p className="text-base font-bold text-[#BE123C]">
-                FastAPI backend unreachable
+              <Activity className="h-4 w-4 text-[#A7F3D0]" strokeWidth={2.4} />
+            </Link>
+            <div className="min-w-0">
+              <p className="truncate text-base leading-tight font-semibold text-[#111827]">
+                {PANEL_TITLES[activePanel]}
               </p>
-              <p className="mt-1 text-base text-[#374151]">{error}</p>
+              <p className="truncate text-xs text-[#4B5563]">
+                Synthetic Demo · Al-Faisal Unit
+              </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => void refreshState()}
-            className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#FECDD3] bg-white px-4 text-base font-semibold text-[#BE123C] hover:bg-[#FFF1F2] cursor-pointer"
+
+          <Link
+            href="/demo"
+            aria-label="Switch Role"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] px-3 text-sm font-semibold text-[#111827] transition-colors hover:bg-[#EFECE4]"
           >
-            <RefreshCw className="h-4 w-4" />
-            <span>Retry</span>
-          </button>
+            <Smartphone className="h-4 w-4 text-[#065F46]" />
+            <span>Switch Role</span>
+          </Link>
+        </header>
+
+        {/* MAIN PANEL CANVAS */}
+        <div className="mx-auto w-full max-w-6xl flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-10">
+          {/* API Offline Fallback (Only if backend completely unreachable on load) */}
+          {error && !state && (
+            <div className="mb-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#FECDD3] bg-[#FFF1F2] p-5 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#BE123C]" />
+                <div>
+                  <p className="text-base font-semibold text-[#BE123C]">
+                    Workshop API unreachable
+                  </p>
+                  <p className="mt-1 text-base text-[#374151]">{error}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void refreshState()}
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#FECDD3] bg-white px-4 text-base font-semibold text-[#BE123C] hover:bg-[#FFF1F2] cursor-pointer"
+              >
+                <RefreshCw className="h-4 w-4" />
+                <span>Retry</span>
+              </button>
+            </div>
+          )}
+
+          {/* PANEL 1: ORDERS */}
+          {activePanel === "orders" && (
+            <div className="space-y-5">
+              {/* 1 Clean Header Row + ONLY ONE Context-Aware Primary Button */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-[#111827]">
+                  Orders
+                </h1>
+
+                {pendingCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => openApprovalsPanel(undefined, "pending")}
+                    className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#B45309] px-5 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#92400E] cursor-pointer"
+                  >
+                    <span>Review Approvals ({pendingCount})</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSimulateFloorCrisis}
+                    disabled={isSimulatingCrisis}
+                    className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#065F46] px-5 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#047857] disabled:opacity-65 cursor-pointer"
+                  >
+                    {isSimulatingCrisis ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Play className="h-4 w-4" />
+                    )}
+                    <span>
+                      {isSimulatingCrisis
+                        ? "Simulating Crisis…"
+                        : "Simulate Floor Crisis"}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {/* Sleek Compact Loading Bar While Simulating */}
+              {isSimulatingCrisis && (
+                <div className="flex items-center gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-2.5 text-sm font-medium text-[#065F46]">
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                  <span>
+                    Uploading stained polo photo &amp; running live workshop
+                    impact analysis…
+                  </span>
+                </div>
+              )}
+
+              {/* Accurate, Conditional 1-Line Alert Strip (ONLY When Needed) */}
+              {pkrAtRisk > 0 ? (
+                <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-4 py-3 text-sm sm:flex-row sm:items-center sm:text-base">
+                  <div className="flex items-start gap-2.5 text-[#9F1239] sm:items-center">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#BE123C] sm:mt-0" />
+                    <p className="font-medium">
+                      <strong className="font-semibold text-[#BE123C]">
+                        {primaryThreatCode}
+                      </strong>{" "}
+                      is delayed past cutoff ({formatPkr(pkrAtRisk)} penalty at
+                      risk). Review the rescue plan in Approvals.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openApprovalsPanel(undefined, "pending")}
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg bg-[#BE123C] px-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#9F1239] cursor-pointer"
+                  >
+                    <span>Review</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : pendingCount > 0 ? (
+                <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-sm sm:flex-row sm:items-center sm:text-base">
+                  <div className="flex items-start gap-2.5 text-[#92400E] sm:items-center">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309] sm:mt-0" />
+                    <p className="font-medium">
+                      All orders are on track. {pendingCount} follow-up{" "}
+                      {pendingCount === 1 ? "action is" : "actions are"} waiting
+                      for your sign-off.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openApprovalsPanel(undefined, "pending")}
+                    className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg bg-[#B45309] px-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#92400E] cursor-pointer"
+                  >
+                    <span>Review</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : null}
+
+              {/* Clean 3-Metric Summary Row */}
+              <ValueKpiStrip state={state} loading={loading} />
+
+              {/* 4-Column Kanban Board */}
+              <KanbanBoard
+                orders={state?.orders ?? []}
+                recentlyUpdatedOrderCodes={recentlyUpdatedOrderCodes}
+                onSelectOrder={(order) => setSelectedOrderCode(order.orderCode)}
+              />
+            </div>
+          )}
+
+          {/* PANEL 2: APPROVALS */}
+          {activePanel === "approvals" && (
+            <ApprovalsPanel
+              pendingApprovals={pendingApprovals}
+              resolvedApprovals={resolvedApprovals}
+              focusApprovalId={focusApprovalId}
+              initialTab={approvalsInitialTab}
+              isSimulatingCrisis={isSimulatingCrisis}
+              onDecide={handleApprovalDecision}
+              onSimulateCrisis={handleSimulateFloorCrisis}
+            />
+          )}
+
+          {/* PANEL 3: WAGES & STOCK */}
+          {activePanel === "wages-stock" && (
+            <KarigarWagesStockPanel
+              workers={state?.workers ?? []}
+              stock={state?.stock ?? []}
+              pendingApprovals={pendingApprovals}
+              referenceIso={state?.lastUpdated}
+              onReviewApproval={(approvalId) =>
+                openApprovalsPanel(approvalId, "pending")
+              }
+              onPaySlipCopied={(workerName, lang) =>
+                pushToast({
+                  title: "WhatsApp Pay Slip copied",
+                  description: `${workerName}'s ${
+                    lang === "romanUrdu" ? "Roman Urdu" : "English"
+                  } pay slip is ready to paste.`,
+                  tone: "success",
+                  durationMs: 3500,
+                })
+              }
+            />
+          )}
+
+          {/* PANEL 4: SETUP */}
+          {activePanel === "setup" && (
+            <div className="max-w-3xl space-y-6">
+              <div>
+                <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-[#111827]">
+                  Setup
+                </h1>
+                <p className="mt-1.5 text-base text-[#374151]">
+                  Import orders from WhatsApp or a handwritten register, or
+                  reset the demo workshop.
+                </p>
+              </div>
+
+              <BootstrapPanel
+                currentOrdersCount={state?.orders.length ?? 0}
+                currentWorkersCount={state?.workers.length ?? 0}
+                currentStockCount={state?.stock.length ?? 0}
+                onBootstrapped={handleBootstrapped}
+                onViewTwin={() => setActivePanel("orders")}
+                onError={(title, detail) =>
+                  pushToast({
+                    title,
+                    description: detail,
+                    tone: "error",
+                  })
+                }
+              />
+
+              {/* Demo Maintenance Card */}
+              <section className="rounded-2xl border border-[#E2DFD7] bg-white p-6 shadow-2xs sm:p-7">
+                <h2 className="text-lg font-semibold text-[#111827]">
+                  Demo Maintenance
+                </h2>
+                <p className="mt-1 text-base text-[#374151]">
+                  Restore the starting synthetic workshop state or open the
+                  Floor App on a second phone.
+                </p>
+
+                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={handleResetDemo}
+                    disabled={isResetting}
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#E2DFD7] bg-white px-5 text-base font-semibold text-[#111827] transition-colors hover:bg-[#F7F6F2] disabled:opacity-60 cursor-pointer"
+                  >
+                    <RotateCcw
+                      className={`h-4 w-4 text-[#4B5563] ${
+                        isResetting ? "animate-spin" : ""
+                      }`}
+                    />
+                    <span>
+                      {isResetting
+                        ? "Resetting Workshop…"
+                        : "Reset Workshop to Starting State"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setQrOpen(true)}
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-5 text-base font-semibold text-[#065F46] transition-colors hover:bg-[#D1FAE5] cursor-pointer"
+                  >
+                    <QrCode className="h-4 w-4" />
+                    <span>Show Floor Phone QR Code</span>
+                  </button>
+                </div>
+              </section>
+            </div>
+          )}
         </div>
-      )}
 
-      {/* TAB 1: Production Twin */}
-      {activeTab === "twin" && (
-        <div className="mt-6 space-y-6">
-          <ValueKpiStrip
-            state={state}
-            loading={loading}
-            onOpenApprovals={() => openApprovalsDrawer()}
-          />
+        {/* MOBILE STICKY BOTTOM NAVIGATION BAR (64px + safe-area, < lg) */}
+        <nav
+          aria-label="Owner panels"
+          className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E2DFD7] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xs lg:hidden"
+        >
+          <div className="grid h-16 grid-cols-4">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activePanel === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setFocusApprovalId(null);
+                    setApprovalsInitialTab(undefined);
+                    setActivePanel(item.id);
+                  }}
+                  aria-current={active ? "page" : undefined}
+                  className={`relative flex flex-col items-center justify-center gap-1 text-sm font-semibold transition-colors cursor-pointer ${
+                    active ? "text-[#065F46]" : "text-[#4B5563]"
+                  }`}
+                >
+                  <span className="relative">
+                    <Icon className="h-5 w-5" />
+                    {item.id === "approvals" && pendingCount > 0 && (
+                      <span className="absolute -top-1.5 -right-2.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#B45309] px-1 font-mono text-[10px] font-bold text-white tabular-nums">
+                        {pendingCount}
+                      </span>
+                    )}
+                    {item.id === "wages-stock" && hasLowStockOrHold && (
+                      <span className="absolute -top-0.5 -right-1.5 h-2 w-2 rounded-full bg-[#B45309]" />
+                    )}
+                  </span>
+                  <span>{item.mobileLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
 
-          <ProfitShieldBanner
-            pkrAtRisk={state?.pkrAtRisk ?? 0}
-            threatenedOrders={threatenedOrders}
-            pendingApprovalCount={pendingApprovals.length}
-            onReviewOptions={() => openApprovalsDrawer()}
-          />
-
-          <KanbanBoard
-            orders={state?.orders ?? []}
-            recentlyUpdatedOrderCodes={recentlyUpdatedOrderCodes}
-            onSelectOrder={(order) => setSelectedOrderCode(order.orderCode)}
-          />
-        </div>
-      )}
-
-      {/* TAB 2: Karigar Wages & Stock */}
-      {activeTab === "wages-stock" && (
-        <KarigarWagesStockPanel
-          workers={state?.workers ?? []}
-          stock={state?.stock ?? []}
-          pendingApprovals={pendingApprovals}
-          referenceIso={state?.lastUpdated}
-          onReviewApproval={(approvalId) => openApprovalsDrawer(approvalId)}
-          onPaySlipCopied={(workerName, lang) =>
-            pushToast({
-              title: "WhatsApp Pay Slip copied",
-              description: `${workerName}'s ${
-                lang === "romanUrdu" ? "Roman Urdu" : "English"
-              } pay slip is ready to paste into WhatsApp.`,
-              tone: "success",
-              durationMs: 3500,
-            })
-          }
-        />
-      )}
-
-      {/* TAB 3: Day-0 Zero-Training Bootstrap */}
-      {activeTab === "bootstrap" && (
-        <BootstrapPanel
-          currentOrdersCount={state?.orders.length ?? 0}
-          currentWorkersCount={workersCount}
-          currentStockCount={stockCount}
-          onBootstrapped={handleBootstrapped}
-          onViewTwin={() => setActiveTab("twin")}
-          onError={(title, detail) =>
-            pushToast({
-              title,
-              description: detail,
-              tone: "error",
-            })
-          }
-        />
-      )}
-
-      {/* Progressive Disclosure: Order Details Slide-Over */}
+      {/* Order Detail Slide-Over Drawer */}
       <OrderDetailDrawer
         order={selectedOrder}
         workers={state?.workers ?? []}
         floorEvents={state?.floorEvents ?? []}
+        approvals={allApprovals}
         referenceIso={state?.lastUpdated}
         onClose={() => setSelectedOrderCode(null)}
+        onOpenApproval={(approvalId) => openApprovalsPanel(approvalId)}
       />
 
-      {/* Slide-Over HITL Approval Queue Drawer */}
-      <HitlApprovalDrawer
-        open={drawerOpen}
-        onClose={handleCloseDrawer}
-        pendingApprovals={pendingApprovals}
-        resolvedApprovals={resolvedApprovals}
-        focusApprovalId={focusApprovalId}
-        initialTab={drawerInitialTab}
-        onDecide={handleApprovalDecision}
-      />
-
-      {/* First-Visit Welcome Onboarding Modal */}
-      <WelcomeOnboardingModal
-        open={welcomeOpen}
-        onStartGuided={() => {
-          setWelcomeOpen(false);
-          setMissionBarVisible(true);
-        }}
-        onSkip={() => setWelcomeOpen(false)}
-      />
+      {/* On-Demand Floor QR Modal */}
+      <FloorQrModal open={qrOpen} onClose={() => setQrOpen(false)} />
     </div>
   );
 }

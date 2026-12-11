@@ -7,13 +7,14 @@ import {
   Clock,
   Copy,
   Cpu,
+  Lightbulb,
   Lock,
   ShieldCheck,
   X,
   XCircle,
 } from "lucide-react";
 import type { ApprovalCard } from "@/types/contracts";
-import { formatTimePkt } from "@/lib/format";
+import { formatPkr, formatTimePkt } from "@/lib/format";
 
 interface AwsAuditModalProps {
   card: ApprovalCard | null;
@@ -75,6 +76,65 @@ function buildStateMachineNodes(card: ApprovalCard): StepperNode[] {
   ];
 }
 
+function buildAiReasoning(card: ApprovalCard): {
+  headline: string;
+  explanation: string;
+} {
+  const payload = card.proposedPayload ?? {};
+
+  switch (card.actionType) {
+    case "OVERTIME_REASSIGN": {
+      const workerName =
+        typeof payload.reassignWorkerName === "string"
+          ? payload.reassignWorkerName
+          : typeof payload.workerName === "string"
+            ? payload.workerName
+            : null;
+      const fromOrder =
+        typeof payload.fromOrderCode === "string"
+          ? payload.fromOrderCode
+          : null;
+      const workerPart = workerName
+        ? `Pulling ${workerName}${fromOrder ? ` from slack order ${fromOrder}` : " from a slack line"}`
+        : "Reassigning an available karigar from a lower-priority slack order";
+      const mathPart =
+        card.pkrProtected > 0
+          ? ` Spend ${formatPkr(card.fixCostPkr)} overtime to protect ${formatPkr(card.pkrProtected)} (${formatPkr(card.netPkrSaved)} net saved).`
+          : " Overtime spend always requires owner sign-off first.";
+      return {
+        headline: "Profit Shield Overtime Recommendation",
+        explanation: `${workerPart} restores the breached cutoff without risking other deadlines.${mathPart}`,
+      };
+    }
+
+    case "SUPPLIER_PO": {
+      const sku = typeof payload.sku === "string" ? payload.sku : null;
+      const qty =
+        typeof payload.orderQty === "number" || typeof payload.qty === "number"
+          ? Number(payload.orderQty ?? payload.qty)
+          : null;
+      return {
+        headline: "Automatic Reorder Threshold Trigger",
+        explanation: `Replacement fabric for the defective batch pushed ${sku ?? "this material"} below its safe reorder threshold. Approving${qty ? ` ${qty} units` : " this PO"} (${formatPkr(card.fixCostPkr)}) prevents a stitching line halt.`,
+      };
+    }
+
+    case "BUYER_DELAY_NOTICE":
+      return {
+        headline: "External Buyer Communication Gate",
+        explanation:
+          "Karkhana Pulse never contacts external export buyers without owner review. You can toggle English or Roman Urdu and edit the draft before dispatch.",
+      };
+
+    case "WORKER_WAGE_REVIEW":
+      return {
+        headline: "Fair Worker Pay Guardrail (Zero Auto-Deduction)",
+        explanation:
+          "Earned piece-rate wages stay untouched when a machine or defect incident occurs. Any rework hold requires explicit owner inspection and sign-off.",
+      };
+  }
+}
+
 export function AwsAuditModal({ card, onClose }: AwsAuditModalProps) {
   const [copiedArn, setCopiedArn] = useState(false);
 
@@ -91,6 +151,7 @@ export function AwsAuditModal({ card, onClose }: AwsAuditModalProps) {
   if (!card) return null;
 
   const nodes = buildStateMachineNodes(card);
+  const aiReasoning = buildAiReasoning(card);
   const fullArn =
     card.stepFunctionExecutionArn ??
     `arn:aws:states:ap-southeast-2:000000000000:execution:karkhana-hitl-local:${card.approvalId}`;
@@ -156,6 +217,21 @@ export function AwsAuditModal({ card, onClose }: AwsAuditModalProps) {
 
         {/* Scrollable Content */}
         <div className="kp-scroll flex-1 space-y-6 overflow-y-auto p-6">
+          {/* 0. AI Reasoning Summary */}
+          <section className="rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
+            <div className="flex items-start gap-3">
+              <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-[#065F46]" />
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#111827]">
+                  {aiReasoning.headline}
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-[#374151]">
+                  {aiReasoning.explanation}
+                </p>
+              </div>
+            </div>
+          </section>
+
           {/* 1. Visual 4-Node State Machine Stepper */}
           <section>
             <div className="flex flex-wrap items-center justify-between gap-2">

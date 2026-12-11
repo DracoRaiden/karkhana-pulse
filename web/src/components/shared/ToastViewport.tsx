@@ -1,8 +1,10 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Info,
   X,
@@ -48,7 +50,7 @@ export function ToastViewport() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 top-20 z-50 flex flex-col gap-2.5 sm:inset-x-auto sm:top-auto sm:right-5 sm:bottom-5 sm:w-[390px]"
+      className="pointer-events-none fixed inset-x-4 top-16 z-50 flex flex-col gap-2.5 sm:inset-x-auto sm:top-auto sm:right-5 sm:bottom-5 sm:w-[390px]"
     >
       {toasts.map((toast) => {
         const meta = TONE_STYLES[toast.tone];
@@ -67,6 +69,29 @@ export function ToastViewport() {
                   {toast.description}
                 </p>
               )}
+              {toast.action &&
+                (toast.action.href ? (
+                  <Link
+                    href={toast.action.href}
+                    onClick={() => dismissToast(toast.id)}
+                    className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-[#065F46] hover:text-[#047857]"
+                  >
+                    <span>{toast.action.label}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toast.action?.onClick?.();
+                      dismissToast(toast.id);
+                    }}
+                    className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-[#065F46] hover:text-[#047857] cursor-pointer"
+                  >
+                    <span>{toast.action.label}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                ))}
             </div>
             <button
               type="button"

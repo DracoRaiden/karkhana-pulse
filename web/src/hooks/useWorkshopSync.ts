@@ -16,11 +16,18 @@ import { WorkshopWebSocketClient } from "@/lib/ws";
 export type ConnectionStatus = "connected" | "reconnecting" | "polling";
 export type ToastTone = "success" | "warning" | "error" | "info";
 
+export interface ToastAction {
+  label: string;
+  href?: string;
+  onClick?: () => void;
+}
+
 export interface ToastMessage {
   id: string;
   title: string;
   description?: string;
   tone: ToastTone;
+  action?: ToastAction;
 }
 
 export interface PushToastInput {
@@ -28,6 +35,7 @@ export interface PushToastInput {
   description?: string;
   tone?: ToastTone;
   durationMs?: number;
+  action?: ToastAction;
 }
 
 export interface WorkshopSyncContextValue {
@@ -78,6 +86,7 @@ export function useWorkshopSyncInternal(): WorkshopSyncContextValue {
     new Map(),
   );
   const mountedRef = useRef<boolean>(true);
+  const syncErrorNotifiedRef = useRef<boolean>(false);
 
   const dismissToast = useCallback((id: string) => {
     const existingTimer = toastTimersRef.current.get(id);
@@ -89,9 +98,18 @@ export function useWorkshopSyncInternal(): WorkshopSyncContextValue {
   }, []);
 
   const pushToast = useCallback(
-    ({ title, description, tone = "info", durationMs = 4500 }: PushToastInput) => {
+    ({
+      title,
+      description,
+      tone = "info",
+      durationMs = 4500,
+      action,
+    }: PushToastInput) => {
       const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, title, description, tone }]);
+      setToasts((prev) => [
+        ...prev.slice(-3),
+        { id, title, description, tone, action },
+      ]);
       const timer = setTimeout(() => {
         toastTimersRef.current.delete(id);
         setToasts((prev) => prev.filter((item) => item.id !== id));
@@ -137,6 +155,7 @@ export function useWorkshopSyncInternal(): WorkshopSyncContextValue {
       setState(snapshot);
       setError(null);
       setLoading(false);
+      syncErrorNotifiedRef.current = false;
       if (!wsConnectedRef.current) {
         setConnectionStatus("polling");
       }
@@ -149,9 +168,18 @@ export function useWorkshopSyncInternal(): WorkshopSyncContextValue {
           : "Unable to load workshop state from backend.";
       setError(msg);
       setLoading(false);
+      if (!syncErrorNotifiedRef.current) {
+        syncErrorNotifiedRef.current = true;
+        pushToast({
+          title: "Connection interrupted",
+          description: "Unable to reach the workshop API. Retrying automatically.",
+          tone: "error",
+          durationMs: 5000,
+        });
+      }
       return null;
     }
-  }, []);
+  }, [pushToast]);
 
   const scheduleAuthoritativeRefresh = useCallback(() => {
     if (refreshDebounceRef.current) {

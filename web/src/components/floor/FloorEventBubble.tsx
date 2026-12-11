@@ -1,50 +1,69 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import {
-  AlertOctagon,
-  ArrowRight,
-  BellRing,
-  CheckCircle2,
-  Mic,
-  UserX,
-  Wrench,
-} from "lucide-react";
-import type { FloorEventParsed } from "@/types/contracts";
+import { ArrowRight, CheckCircle2, Mic, Sparkles } from "lucide-react";
+import type { FloorEventParsed, FloorEventResponse } from "@/types/contracts";
 import { formatTimePkt, resolveMediaUrl } from "@/lib/format";
 
 interface FloorEventBubbleProps {
   event: FloorEventParsed;
   isRecentLocal?: boolean;
+  receipt?: FloorEventResponse | null;
   onImageClick?: (url: string) => void;
 }
 
-interface ParsedChip {
-  key: string;
-  label: string;
-  className: string;
-  icon?: React.ComponentType<{ className?: string }>;
+function buildCompactConfirmation(
+  event: FloorEventParsed,
+  receipt?: FloorEventResponse | null,
+): string {
+  const defect = event.defectAssessment;
+  const hasDefect = Boolean(
+    defect && defect.severity !== "NONE" && defect.defectQty > 0,
+  );
+  const approvalCount = receipt?.createdApprovals.length ?? 0;
+  const sentToApprovals =
+    approvalCount > 0 ||
+    event.machineDown ||
+    event.workerAbsent ||
+    defect?.severity === "SCRAP";
+
+  let lead = event.orderCode
+    ? `Updated ${event.orderCode}`
+    : `Logged at ${event.station}`;
+
+  if (event.goodQty > 0 && event.orderCode) {
+    lead = `Updated ${event.orderCode} (+${event.goodQty} pcs)`;
+  } else if (event.workerAbsent) {
+    lead = `Marked ${event.workerName ?? "karigar"} absent`;
+  } else if (hasDefect && event.orderCode) {
+    lead = `Updated ${event.orderCode} (${defect?.defectQty} defects)`;
+  }
+
+  const tail = sentToApprovals
+    ? "Sent to Owner Approvals"
+    : event.goodQty > 0 && (event.workerName || event.submittedBy)
+      ? `Credited ${event.workerName ?? event.submittedBy}'s wage`
+      : "Synced to Owner Board";
+
+  return `${lead} · ${tail}`;
 }
 
 export function FloorEventBubble({
   event,
   isRecentLocal = false,
+  receipt = null,
   onImageClick,
 }: FloorEventBubbleProps) {
   const prefersReducedMotion = useReducedMotion();
   const previewUrl = resolveMediaUrl(event.defectAssessment?.imagePreviewUrl);
   const defect = event.defectAssessment;
-  const hasDefect = Boolean(
-    defect && defect.severity !== "NONE" && defect.defectQty > 0,
-  );
-  const hasStageTransition = Boolean(
-    event.stageFrom && event.stageTo && event.stageFrom !== event.stageTo,
-  );
   const ownerAlerted = Boolean(
     event.machineDown ||
       event.workerAbsent ||
-      defect?.severity === "SCRAP",
+      defect?.severity === "SCRAP" ||
+      (receipt && receipt.createdApprovals.length > 0),
   );
 
   const primaryMessage =
@@ -57,69 +76,7 @@ export function FloorEventBubble({
       event.transcript.trim() !== event.rawText.trim(),
   );
 
-  // Build up to 3 concise, high-signal 14px chips (zero badge soup)
-  const chips: ParsedChip[] = [];
-  if (event.orderCode) {
-    chips.push({
-      key: "order",
-      label: event.orderCode,
-      className: "bg-[#111827] text-white font-mono font-bold",
-    });
-  }
-  if (hasDefect && defect) {
-    chips.push({
-      key: "defect",
-      label: `${defect.defectQty} ${defect.severity === "SCRAP" ? "Scrap" : "Rework"}`,
-      className:
-        defect.severity === "SCRAP"
-          ? "border border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] font-semibold"
-          : "border border-[#FDE68A] bg-[#FEF3C7] text-[#B45309] font-semibold",
-      icon: AlertOctagon,
-    });
-  } else if (event.goodQty > 0) {
-    chips.push({
-      key: "good",
-      label: `+${event.goodQty} pcs`,
-      className:
-        "border border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] font-mono font-semibold",
-      icon: CheckCircle2,
-    });
-  }
-  if (event.machineDown) {
-    chips.push({
-      key: "machine",
-      label: "Machine Jam",
-      className:
-        "border border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] font-semibold",
-      icon: Wrench,
-    });
-  } else if (event.workerAbsent) {
-    chips.push({
-      key: "absent",
-      label: event.workerName ? `${event.workerName} Absent` : "Worker Absent",
-      className:
-        "border border-[#FDE68A] bg-[#FEF3C7] text-[#B45309] font-semibold",
-      icon: UserX,
-    });
-  } else if (hasStageTransition) {
-    chips.push({
-      key: "stage",
-      label: `${event.stageFrom} → ${event.stageTo}`,
-      className:
-        "border border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46] font-mono font-semibold",
-      icon: ArrowRight,
-    });
-  } else if (ownerAlerted) {
-    chips.push({
-      key: "owner",
-      label: "Owner Alerted",
-      className:
-        "border border-[#FDE68A] bg-[#FEF3C7] text-[#B45309] font-semibold",
-      icon: BellRing,
-    });
-  }
-
-  const visibleChips = chips.slice(0, 3);
+  const confirmationText = buildCompactConfirmation(event, receipt);
 
   return (
     <motion.div
@@ -129,23 +86,18 @@ export function FloorEventBubble({
           ? { opacity: 0 }
           : {
               opacity: 0,
-              y: 14,
-              scale: 0.96,
-              x: isRecentLocal ? 10 : -10,
+              y: 10,
+              scale: 0.98,
             }
       }
-      animate={{ opacity: 1, y: 0, scale: 1, x: 0 }}
-      transition={{
-        type: "spring",
-        stiffness: 380,
-        damping: 28,
-      }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
       className={`flex flex-col ${
         isRecentLocal ? "items-end" : "items-start"
       }`}
     >
       <div
-        className={`w-full max-w-[94%] rounded-2xl border p-4 shadow-xs ${
+        className={`w-full max-w-[92%] rounded-2xl border p-4 shadow-2xs ${
           isRecentLocal
             ? "rounded-br-md border-[#A7F3D0] bg-[#ECFDF5]"
             : "rounded-bl-md border-[#E2DFD7] bg-white"
@@ -153,11 +105,11 @@ export function FloorEventBubble({
       >
         {/* Meta row: Sender + Station + Time */}
         <div className="flex items-center justify-between gap-2 text-sm">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-bold text-[#111827]">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-semibold text-[#111827]">
               {event.submittedBy}
             </span>
-            <span className="shrink-0 font-mono text-sm font-medium text-[#4B5563]">
+            <span className="shrink-0 font-mono text-sm text-[#4B5563]">
               · {event.station}
             </span>
           </div>
@@ -167,12 +119,12 @@ export function FloorEventBubble({
         </div>
 
         {/* Readable 16px Message Body */}
-        <p className="mt-2.5 text-base leading-relaxed text-[#111827]">
+        <p className="mt-2 text-base leading-relaxed text-[#111827]">
           {primaryMessage}
         </p>
 
         {showSeparateTranscript && (
-          <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#374151]">
+          <div className="mt-2 flex items-start gap-2 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] px-3 py-2 text-sm text-[#374151]">
             <Mic className="mt-0.5 h-4 w-4 shrink-0 text-[#065F46]" />
             <span>{event.transcript}</span>
           </div>
@@ -193,43 +145,38 @@ export function FloorEventBubble({
                 className="h-36 w-full max-w-[260px] object-cover transition-transform duration-200 group-hover:scale-[1.02]"
               />
               {defect?.defectType && (
-                <span className="absolute bottom-2 left-2 rounded-lg bg-[#111827]/85 px-2.5 py-1 font-mono text-sm font-medium text-white">
+                <span className="absolute bottom-2 left-2 rounded-lg bg-[#111827]/85 px-2.5 py-0.5 font-mono text-sm font-medium text-white">
                   {defect.defectType.replace(/_/g, " ")}
                 </span>
               )}
             </button>
           </div>
         )}
+      </div>
 
-        {/* Max 3 Legible 14px AI Confirmation Chips */}
-        {visibleChips.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E2DFD7]/80 pt-3">
-            {visibleChips.map((chip, idx) => {
-              const Icon = chip.icon;
-              return (
-                <motion.span
-                  key={chip.key}
-                  initial={
-                    prefersReducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, scale: 0.88, y: 4 }
-                  }
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 420,
-                    damping: 26,
-                    delay: 0.08 + idx * 0.05,
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-sm ${chip.className}`}
-                >
-                  {Icon && <Icon className="h-4 w-4 shrink-0" />}
-                  <span>{chip.label}</span>
-                </motion.span>
-              );
-            })}
-          </div>
-        )}
+      {/* Clean 1-Line Confirmation Card */}
+      <div
+        className={`mt-1.5 flex w-full max-w-[92%] items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-sm ${
+          ownerAlerted
+            ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+            : "border-[#E2DFD7] bg-white text-[#374151]"
+        }`}
+      >
+        <span className="flex min-w-0 items-center gap-2 truncate font-medium">
+          {ownerAlerted ? (
+            <Sparkles className="h-4 w-4 shrink-0 text-[#B45309]" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#065F46]" />
+          )}
+          <span className="truncate">{confirmationText}</span>
+        </span>
+        <Link
+          href="/owner"
+          className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#065F46] hover:text-[#047857]"
+        >
+          <span>Owner</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
       </div>
     </motion.div>
   );
