@@ -39,15 +39,15 @@ function buildStateMachineNodes(card: ApprovalCard): StepperNode[] {
     {
       step: 1,
       title: "Proposal Created",
-      subtitle: "Deterministic Profit Shield & AI draft generated",
+      subtitle: "Profit Shield & bilingual draft generated",
       state: "done",
     },
     {
       step: 2,
-      title: "Step Functions Paused (waitForTaskToken)",
+      title: "Step Functions Paused",
       subtitle: isPending
-        ? "Execution suspended awaiting human callback"
-        : "Callback received via SendTaskSuccess / Failure",
+        ? "waitForTaskToken awaiting human callback"
+        : "Callback received via SendTaskSuccess",
       state: isPending ? "paused" : "done",
     },
     {
@@ -64,9 +64,9 @@ function buildStateMachineNodes(card: ApprovalCard): StepperNode[] {
     },
     {
       step: 4,
-      title: isRejected ? "Action Rejected" : "Action Committed / Rejected",
+      title: isRejected ? "Action Rejected" : "Action Committed",
       subtitle: isPending
-        ? "Operational state untouched until approved"
+        ? "Workshop state untouched until approved"
         : isRejected
           ? "Workshop state preserved; audit archived"
           : "Digital Production Twin updated & synced",
@@ -93,7 +93,7 @@ export function AwsAuditModal({ card, onClose }: AwsAuditModalProps) {
   const nodes = buildStateMachineNodes(card);
   const fullArn =
     card.stepFunctionExecutionArn ??
-    `arn:aws:states:us-east-1:000000000000:execution:karkhana-hitl-local:${card.approvalId}`;
+    `arn:aws:states:ap-southeast-2:000000000000:execution:karkhana-hitl-local:${card.approvalId}`;
 
   const handleCopyArn = async () => {
     try {
@@ -119,26 +119,26 @@ export function AwsAuditModal({ card, onClose }: AwsAuditModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#111827]/55 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="aws-audit-modal-title"
       onClick={onClose}
     >
       <div
-        className="animate-fade-up flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        className="animate-fade-up flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-[#E2DFD7] bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#E2DFD7] bg-[#F7F6F2] px-6 py-5">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-              <Cpu className="h-3.5 w-3.5" />
-              <span>AWS Step Functions Execution Proof &amp; Audit Trail</span>
+            <div className="flex items-center gap-2 text-sm font-bold text-[#065F46]">
+              <Cpu className="h-4 w-4" />
+              <span>AWS Step Functions Execution Proof</span>
             </div>
             <h2
               id="aws-audit-modal-title"
-              className="mt-0.5 truncate text-base font-bold tracking-tight text-slate-900"
+              className="mt-1 truncate text-xl font-bold tracking-tight text-[#111827]"
             >
               {card.title}
             </h2>
@@ -147,74 +147,74 @@ export function AwsAuditModal({ card, onClose }: AwsAuditModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-[#4B5563] transition-colors hover:bg-white hover:text-[#111827] cursor-pointer"
             aria-label="Close AWS audit modal"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Scrollable Content */}
-        <div className="kp-scroll flex-1 space-y-5 overflow-y-auto p-5">
+        <div className="kp-scroll flex-1 space-y-6 overflow-y-auto p-6">
           {/* 1. Visual 4-Node State Machine Stepper */}
           <section>
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-[#4B5563]">
                 Standard Workflow State Machine
               </h3>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold ${
+                className={`inline-flex items-center rounded-full border px-3 py-0.5 font-mono text-sm font-bold ${
                   card.status === "PENDING"
-                    ? "border-amber-200 bg-amber-50 text-amber-800"
+                    ? "border-[#FDE68A] bg-[#FEF3C7] text-[#B45309]"
                     : card.status === "REJECTED"
-                      ? "border-rose-200 bg-rose-50 text-rose-700"
-                      : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      ? "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
+                      : "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
                 }`}
               >
                 {card.status}
               </span>
             </div>
 
-            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {nodes.map((node) => {
                 const wrapperCls =
                   node.state === "done"
-                    ? "border-emerald-200 bg-emerald-50/60"
+                    ? "border-[#A7F3D0] bg-[#ECFDF5]"
                     : node.state === "paused"
-                      ? "border-amber-300 bg-amber-50/80 ring-2 ring-amber-400/30"
+                      ? "border-[#FDE68A] bg-[#FEF3C7] ring-2 ring-[#B45309]/20"
                       : node.state === "rejected"
-                        ? "border-rose-200 bg-rose-50/70"
-                        : "border-slate-200 bg-slate-50/60 opacity-75";
+                        ? "border-[#FECDD3] bg-[#FFF1F2]"
+                        : "border-[#E2DFD7] bg-[#F7F6F2]";
 
                 return (
                   <div
                     key={node.step}
-                    className={`rounded-xl border p-3 transition-all ${wrapperCls}`}
+                    className={`rounded-2xl border p-4 transition-all ${wrapperCls}`}
                   >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="font-mono text-[10px] font-bold text-slate-500">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-sm font-bold text-[#4B5563]">
                         STEP {node.step}
                       </span>
                       {node.state === "done" && (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                        <CheckCircle2 className="h-5 w-5 text-[#047857]" />
                       )}
                       {node.state === "paused" && (
-                        <span className="relative flex h-3 w-3">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-                          <span className="relative inline-flex h-3 w-3 rounded-full bg-amber-500" />
+                        <span className="relative flex h-3.5 w-3.5">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#B45309] opacity-75" />
+                          <span className="relative inline-flex h-3.5 w-3.5 rounded-full bg-[#B45309]" />
                         </span>
                       )}
                       {node.state === "rejected" && (
-                        <XCircle className="h-4 w-4 text-rose-600" />
+                        <XCircle className="h-5 w-5 text-[#BE123C]" />
                       )}
                       {node.state === "upcoming" && (
-                        <Clock className="h-3.5 w-3.5 text-slate-400" />
+                        <Clock className="h-4 w-4 text-[#4B5563]" />
                       )}
                     </div>
-                    <p className="mt-1.5 text-xs font-bold leading-snug text-slate-900">
+                    <p className="mt-1.5 text-base font-bold leading-snug text-[#111827]">
                       {node.title}
                     </p>
-                    <p className="mt-1 text-[10px] leading-relaxed text-slate-600">
+                    <p className="mt-1 text-sm leading-relaxed text-[#374151]">
                       {node.subtitle}
                     </p>
                   </div>
@@ -224,64 +224,56 @@ export function AwsAuditModal({ card, onClose }: AwsAuditModalProps) {
           </section>
 
           {/* 2. Execution Metadata Box */}
-          <section className="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
+          <section className="rounded-2xl border border-[#E2DFD7] bg-[#F7F6F2] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <span className="text-sm font-bold uppercase tracking-wider text-[#4B5563]">
                 Execution ARN
               </span>
               <button
                 type="button"
                 onClick={handleCopyArn}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[#E2DFD7] bg-white px-3.5 text-sm font-semibold text-[#111827] transition-colors hover:bg-[#ECFDF5] cursor-pointer"
               >
                 {copiedArn ? (
                   <>
-                    <Check className="h-3 w-3 text-emerald-600" />
-                    <span className="text-emerald-700">Copied ARN</span>
+                    <Check className="h-4 w-4 text-[#047857]" />
+                    <span className="text-[#047857]">Copied ARN</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3 w-3" />
+                    <Copy className="h-4 w-4 text-[#4B5563]" />
                     <span>Copy ARN</span>
                   </>
                 )}
               </button>
             </div>
 
-            <div className="mt-2 max-w-full overflow-x-auto break-all rounded-lg border border-slate-200 bg-slate-900 px-3 py-2 font-mono text-[11px] text-emerald-300">
+            <div className="mt-2.5 max-w-full overflow-x-auto break-all rounded-xl bg-[#111827] px-3.5 py-2.5 font-mono text-sm text-[#A7F3D0]">
               {fullArn}
             </div>
 
-            <dl className="mt-3.5 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+            <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
               <div>
-                <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                  Approval ID
-                </dt>
-                <dd className="mt-0.5 truncate font-mono text-[11px] font-semibold text-slate-800">
+                <dt className="font-semibold text-[#4B5563]">Approval ID</dt>
+                <dd className="mt-1 truncate font-mono font-bold text-[#111827]">
                   {card.approvalId}
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                  Action Type
-                </dt>
-                <dd className="mt-0.5 truncate font-mono text-[11px] font-semibold text-slate-800">
+                <dt className="font-semibold text-[#4B5563]">Action Type</dt>
+                <dd className="mt-1 truncate font-mono font-bold text-[#111827]">
                   {card.actionType}
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                  Created (PKT)
-                </dt>
-                <dd className="mt-0.5 font-mono text-[11px] font-semibold text-slate-800 tabular-nums">
+                <dt className="font-semibold text-[#4B5563]">Created (PKT)</dt>
+                <dd className="mt-1 font-mono font-bold text-[#111827] tabular-nums">
                   {formatTimePkt(card.createdAt) || card.createdAt}
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                  Resolved (PKT)
-                </dt>
-                <dd className="mt-0.5 font-mono text-[11px] font-semibold text-slate-800 tabular-nums">
+                <dt className="font-semibold text-[#4B5563]">Resolved (PKT)</dt>
+                <dd className="mt-1 font-mono font-bold text-[#111827] tabular-nums">
                   {card.resolvedAt
                     ? formatTimePkt(card.resolvedAt) || card.resolvedAt
                     : "Pending"}
@@ -289,56 +281,55 @@ export function AwsAuditModal({ card, onClose }: AwsAuditModalProps) {
               </div>
             </dl>
 
-            {/* Explicit Security Note */}
-            <div className="mt-3.5 flex items-start gap-2 rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-3 py-2 text-[11px] text-emerald-900">
-              <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
-              <p>
+            {/* Security Note */}
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3.5 text-sm text-[#065F46]">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+              <p className="leading-relaxed">
                 <strong>Zero Token Leakage:</strong>{" "}
-                <code className="rounded bg-emerald-100 px-1 py-0.5 font-mono text-[10px] font-semibold text-emerald-900">
+                <code className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-sm font-semibold">
                   taskToken
                 </code>{" "}
-                is isolated server-side in DynamoDB (
-                <span className="font-mono text-[10px]">PendingApprovals</span>)
-                and never exposed to the browser or WebSocket payloads.
+                remains isolated server-side in DynamoDB and is never exposed to
+                the browser or WebSockets.
               </p>
             </div>
           </section>
 
-          {/* 3. Immutable Chronological Audit Trail */}
+          {/* 3. Immutable Audit Trail */}
           <section>
-            <div className="flex items-center gap-1.5">
-              <ShieldCheck className="h-4 w-4 text-slate-600" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Immutable Chronological Audit Trail ({card.auditTrail.length})
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-[#065F46]" />
+              <h3 className="text-sm font-bold uppercase tracking-wider text-[#4B5563]">
+                Immutable Audit Trail ({card.auditTrail.length})
               </h3>
             </div>
 
             {card.auditTrail.length === 0 ? (
-              <p className="mt-2 rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
+              <p className="mt-3 rounded-2xl border border-dashed border-[#CFCBC0] p-5 text-center text-base text-[#4B5563]">
                 No audit entries recorded yet.
               </p>
             ) : (
-              <ol className="mt-3 space-y-2.5 border-l-2 border-slate-200 pl-4">
+              <ol className="mt-3.5 space-y-3 border-l-2 border-[#E2DFD7] pl-4">
                 {card.auditTrail.map((entry, idx) => (
                   <li
                     key={`${entry.timestamp}-${entry.action}-${idx}`}
-                    className="relative rounded-xl border border-slate-200 bg-white p-3 shadow-2xs"
+                    className="relative rounded-2xl border border-[#E2DFD7] bg-white p-4 shadow-2xs"
                   >
-                    <span className="absolute -left-[22px] top-3.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-indigo-600 ring-1 ring-indigo-200" />
+                    <span className="absolute -left-[23px] top-4 h-3 w-3 rounded-full border-2 border-white bg-[#065F46]" />
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-md bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-lg bg-[#111827] px-2.5 py-0.5 font-mono text-sm font-bold text-white">
                           {entry.action}
                         </span>
-                        <span className="text-[11px] font-semibold text-slate-700">
+                        <span className="text-sm font-semibold text-[#111827]">
                           {entry.actor}
                         </span>
                       </div>
-                      <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                      <span className="font-mono text-sm text-[#4B5563] tabular-nums">
                         {formatTimePkt(entry.timestamp) || entry.timestamp} PKT
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                    <p className="mt-2 text-base leading-relaxed text-[#374151]">
                       {entry.details}
                     </p>
                   </li>
@@ -349,11 +340,11 @@ export function AwsAuditModal({ card, onClose }: AwsAuditModalProps) {
         </div>
 
         {/* Footer */}
-        <div className="flex shrink-0 justify-end border-t border-slate-200 bg-slate-50/70 px-5 py-3">
+        <div className="flex shrink-0 justify-end border-t border-[#E2DFD7] bg-[#F7F6F2] px-6 py-4">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 items-center rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
+            className="inline-flex min-h-12 items-center rounded-xl bg-[#065F46] px-6 text-base font-semibold text-white hover:bg-[#047857] cursor-pointer"
           >
             Done
           </button>

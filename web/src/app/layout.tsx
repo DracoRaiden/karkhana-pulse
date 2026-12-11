@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Fraunces, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/shared/AppShell";
 
@@ -7,6 +7,13 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-plus-jakarta-sans",
   display: "swap",
+});
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-fraunces",
+  display: "swap",
+  axes: ["opsz"],
 });
 
 const jetBrainsMono = JetBrains_Mono({
@@ -18,7 +25,7 @@ const jetBrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Karkhana Pulse — Digital Production Twin & AI Floor Manager",
   description:
-    "WhatsApp-native Digital Production Twin for Pakistani micro-factories. Floor staff speak in Roman Urdu; owners get live bottlenecks, rupee impact, and one-tap HITL control (Synthetic Data).",
+    "WhatsApp-native Digital Production Twin for Pakistani workshops. Floor staff speak in Urdu; owners get live bottlenecks, rupee impact, and one-tap HITL control (Synthetic Data).",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
@@ -35,7 +42,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0F172A",
+  themeColor: "#065F46",
 };
 
 export default function RootLayout({
@@ -46,9 +53,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
+      className={`${plusJakartaSans.variable} ${fraunces.variable} ${jetBrainsMono.variable} scroll-smooth`}
     >
-      <body className="min-h-[100dvh] bg-[#F8FAFC] font-sans text-[#0F172A] antialiased">
+      <body className="min-h-[100dvh] bg-[#F7F6F2] font-sans text-base text-[#111827] antialiased">
         <AppShell>{children}</AppShell>
       </body>
     </html>

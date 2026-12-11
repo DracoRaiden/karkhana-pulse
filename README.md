@@ -130,7 +130,8 @@ flowchart LR
   - Supplier Purchase Orders (`SUPPLIER_PO`) and overtime spend (`OVERTIME_REASSIGN`) require explicit owner approval.
   - External buyer notifications (`BUYER_DELAY_NOTICE`) are always editable and gated behind owner sign-off.
 - **Security Invariant:** Public `ApprovalCard` payloads expose `stepFunctionExecutionArn` for transparency and auditability, while raw Step Functions `taskToken` credentials remain strictly server-side and are verified absent by automated tests and smoke scripts.
-- **Code Originality Disclosure:** Karkhana Pulse was designed and built during **AWSome Build Hackathon 1.0** using standard open-source frameworks and SDKs (FastAPI, LangGraph, Pydantic v2, boto3, Next.js App Router, React, Tailwind CSS, and Lucide icons).
+- **Code Originality Disclosure:** Karkhana Pulse was designed and built during **AWSome Build Hackathon 1.0** using standard open-source frameworks and SDKs (FastAPI, LangGraph, Pydantic v2, boto3, Next.js App Router, React, Tailwind CSS, Framer Motion, and Lucide icons).
+- **Editorial Photography Credits (`web/public/images/`):** Local workshop photography was sourced under free commercial-use open licenses via Openverse/Flickr: `hero-workshop.jpg` & `quality-check.jpg` by Ivan Radic (CC BY 2.0), `problem-floor.jpg` by Dejan Krsmanovic (CC BY 2.0), and `fabric-rolls.jpg` by Brentano Fabrics (Public Domain Mark 1.0).
 
 ---
 

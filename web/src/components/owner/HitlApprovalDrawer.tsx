@@ -13,6 +13,7 @@ interface HitlApprovalDrawerProps {
   pendingApprovals: ApprovalCard[];
   resolvedApprovals: ApprovalCard[];
   focusApprovalId?: string | null;
+  initialTab?: "pending" | "resolved";
   onDecide: (
     approvalId: string,
     req: ApprovalDecisionRequest,
@@ -25,6 +26,7 @@ export function HitlApprovalDrawer({
   pendingApprovals,
   resolvedApprovals,
   focusApprovalId = null,
+  initialTab,
   onDecide,
 }: HitlApprovalDrawerProps) {
   const [activeTab, setActiveTab] = useState<"pending" | "resolved">("pending");
@@ -34,9 +36,12 @@ export function HitlApprovalDrawer({
     caption?: string;
   } | null>(null);
 
-  // Auto-switch back to Pending whenever new pending cards arrive or focused card is pending
   useEffect(() => {
     if (!open) return;
+    if (initialTab) {
+      setActiveTab(initialTab);
+      return;
+    }
     if (focusApprovalId) {
       const inResolved = resolvedApprovals.some(
         (c) => c.approvalId === focusApprovalId,
@@ -45,7 +50,7 @@ export function HitlApprovalDrawer({
     } else if (pendingApprovals.length > 0) {
       setActiveTab("pending");
     }
-  }, [open, pendingApprovals.length, focusApprovalId, resolvedApprovals]);
+  }, [open, initialTab, pendingApprovals.length, focusApprovalId, resolvedApprovals]);
 
   useEffect(() => {
     if (!open) return;
@@ -63,27 +68,27 @@ export function HitlApprovalDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-900/35 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex justify-end bg-[#111827]/45 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="hitl-drawer-title"
       onClick={onClose}
     >
       <aside
-        className="animate-drawer-in flex h-full w-full max-w-[460px] flex-col border-l border-slate-200 bg-[#F8FAFC] shadow-2xl"
+        className="animate-drawer-in flex h-full w-full max-w-[500px] flex-col border-l border-[#E2DFD7] bg-[#F7F6F2] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header */}
-        <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-4">
+        <div className="shrink-0 border-b border-[#E2DFD7] bg-white px-6 py-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                <BellRing className="h-3.5 w-3.5" />
+              <div className="flex items-center gap-2 text-sm font-bold text-[#B45309]">
+                <BellRing className="h-4 w-4" />
                 <span>Human-in-the-Loop Gate</span>
               </div>
               <h2
                 id="hitl-drawer-title"
-                className="mt-0.5 text-base font-bold tracking-tight text-slate-900"
+                className="mt-1 text-xl font-bold tracking-tight text-[#111827]"
               >
                 Owner Approval Queue
               </h2>
@@ -92,30 +97,30 @@ export function HitlApprovalDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-[#4B5563] transition-colors hover:bg-[#F7F6F2] hover:text-[#111827] cursor-pointer"
               aria-label="Close approval drawer"
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5" />
             </button>
           </div>
 
           {/* Pending / Resolved Segmented Tabs */}
-          <div className="mt-3.5 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+          <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-1">
             <button
               type="button"
               onClick={() => setActiveTab("pending")}
-              className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
                 activeTab === "pending"
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-[#111827] shadow-xs ring-1 ring-[#E2DFD7]"
+                  : "text-[#4B5563] hover:text-[#111827]"
               }`}
             >
               <span>Pending</span>
               <span
-                className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                className={`rounded-full px-2 py-0.5 font-mono text-sm font-bold tabular-nums ${
                   pendingApprovals.length > 0
-                    ? "bg-amber-500 text-white"
-                    : "bg-slate-200 text-slate-600"
+                    ? "bg-[#B45309] text-white"
+                    : "bg-[#EFECE4] text-[#374151]"
                 }`}
               >
                 {pendingApprovals.length}
@@ -125,14 +130,14 @@ export function HitlApprovalDrawer({
             <button
               type="button"
               onClick={() => setActiveTab("resolved")}
-              className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
                 activeTab === "resolved"
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-[#111827] shadow-xs ring-1 ring-[#E2DFD7]"
+                  : "text-[#4B5563] hover:text-[#111827]"
               }`}
             >
               <span>Resolved</span>
-              <span className="rounded-full bg-slate-200 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 tabular-nums">
+              <span className="rounded-full bg-[#EFECE4] px-2 py-0.5 font-mono text-sm font-bold text-[#374151] tabular-nums">
                 {resolvedApprovals.length}
               </span>
             </button>
@@ -140,29 +145,29 @@ export function HitlApprovalDrawer({
         </div>
 
         {/* Drawer Scroll Body */}
-        <div className="kp-scroll flex-1 overflow-y-auto p-4">
+        <div className="kp-scroll flex-1 overflow-y-auto p-5">
           {cards.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white/70 p-8 text-center">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+            <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#CFCBC0] bg-white p-8 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#047857]">
                 {activeTab === "pending" ? (
-                  <ShieldCheck className="h-5 w-5" />
+                  <ShieldCheck className="h-6 w-6" />
                 ) : (
-                  <CheckCircle2 className="h-5 w-5" />
+                  <CheckCircle2 className="h-6 w-6" />
                 )}
               </span>
-              <p className="mt-3 text-sm font-bold text-slate-900">
+              <p className="mt-4 text-lg font-bold text-[#111827]">
                 {activeTab === "pending"
                   ? "All clear — no pending approvals"
                   : "No resolved approvals yet"}
               </p>
-              <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-slate-500">
+              <p className="mt-2 max-w-[300px] text-base leading-relaxed text-[#4B5563]">
                 {activeTab === "pending"
                   ? "When a machine jam, fabric shortage, or worker absence hits the floor, recovery proposals pause here for owner sign-off."
-                  : "Approved and rejected HITL actions will appear here with their Step Functions audit trail."}
+                  : "Approved and rejected HITL actions appear here with their AWS Step Functions audit trail."}
               </p>
             </div>
           ) : (
-            <div className="space-y-3.5">
+            <div className="space-y-4">
               {cards.map((card) => (
                 <ApprovalCardItem
                   key={card.approvalId}

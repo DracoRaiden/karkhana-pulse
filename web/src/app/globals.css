@@ -2,15 +2,23 @@
 
 @theme inline {
   --font-sans: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: var(--font-fraunces), var(--font-plus-jakarta-sans), Georgia, serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 :root {
-  --kp-canvas: #F8FAFC;
+  --kp-canvas: #F7F6F2;
+  --kp-canvas-subtle: #EFECE4;
   --kp-surface: #FFFFFF;
-  --kp-border: #E2E8F0;
-  --kp-ink: #0F172A;
-  --kp-muted: #64748B;
+  --kp-border: #E2DFD7;
+  --kp-border-strong: #CFCBC0;
+  --kp-ink: #111827;
+  --kp-body: #374151;
+  --kp-muted: #4B5563;
+  --kp-emerald: #065F46;
+  --kp-emerald-hover: #047857;
+  --kp-emerald-soft: #ECFDF5;
+  --kp-emerald-border: #A7F3D0;
 }
 
 html,
@@ -26,19 +34,23 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
+
 /* Subtle live-update highlight ring pulse for WebSocket-updated Kanban cards */
 @keyframes kp-live-ring {
   0% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45), 0 1px 2px rgba(15, 23, 42, 0.06);
-    border-color: #10B981;
+    box-shadow: 0 0 0 0 rgba(6, 95, 70, 0.4), 0 2px 6px rgba(17, 24, 39, 0.06);
+    border-color: #065F46;
   }
   45% {
-    box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.16), 0 4px 12px rgba(16, 185, 129, 0.1);
-    border-color: #34D399;
+    box-shadow: 0 0 0 5px rgba(6, 95, 70, 0.14), 0 6px 16px rgba(6, 95, 70, 0.1);
+    border-color: #047857;
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0), 0 1px 2px rgba(15, 23, 42, 0.04);
-    border-color: #E2E8F0;
+    box-shadow: 0 0 0 0 rgba(6, 95, 70, 0), 0 1px 3px rgba(17, 24, 39, 0.05);
+    border-color: #E2DFD7;
   }
 }
 
@@ -46,11 +58,11 @@ body {
   animation: kp-live-ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Smooth slide-in for HITL slide-over drawer */
+/* Smooth slide-in for slide-over drawers */
 @keyframes kp-drawer-in {
   from {
     transform: translateX(100%);
-    opacity: 0.92;
+    opacity: 0.94;
   }
   to {
     transform: translateX(0);
@@ -59,14 +71,14 @@ body {
 }
 
 .animate-drawer-in {
-  animation: kp-drawer-in 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: kp-drawer-in 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Subtle upward fade for Profit Shield banner and toasts */
+/* Subtle upward fade for banners and modals */
 @keyframes kp-fade-up {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -75,7 +87,7 @@ body {
 }
 
 .animate-fade-up {
-  animation: kp-fade-up 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: kp-fade-up 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Recording indicator pulse */
@@ -94,10 +106,19 @@ body {
   animation: kp-rec-pulse 1.1s ease-in-out infinite;
 }
 
-/* Clean scrollbars on desktop panels */
+@media (prefers-reduced-motion: reduce) {
+  .animate-live-ring,
+  .animate-drawer-in,
+  .animate-fade-up,
+  .animate-rec-pulse {
+    animation: none !important;
+  }
+}
+
+/* Clean warm scrollbars on desktop panels */
 .kp-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 
 .kp-scroll::-webkit-scrollbar-track {
@@ -105,10 +126,10 @@ body {
 }
 
 .kp-scroll::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #CFCBC0;
   border-radius: 9999px;
 }
 
 .kp-scroll::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #9E998B;
 }
