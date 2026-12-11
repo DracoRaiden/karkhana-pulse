@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Check,
   CheckCircle2,
   Cpu,
   Edit3,
+  ExternalLink,
   Loader2,
   Mail,
   PackagePlus,
@@ -13,6 +14,7 @@ import {
   Wallet,
   X,
   XCircle,
+  ZoomIn,
 } from "lucide-react";
 import type {
   ApprovalActionType,
@@ -59,18 +61,34 @@ const ACTION_TYPE_META: Record<
 
 interface ApprovalCardItemProps {
   card: ApprovalCard;
+  highlighted?: boolean;
   onDecide?: (
     approvalId: string,
     req: ApprovalDecisionRequest,
   ) => Promise<void>;
+  onOpenAwsAudit?: (card: ApprovalCard) => void;
+  onImageClick?: (url: string, caption?: string) => void;
 }
 
-export function ApprovalCardItem({ card, onDecide }: ApprovalCardItemProps) {
+export function ApprovalCardItem({
+  card,
+  highlighted = false,
+  onDecide,
+  onOpenAwsAudit,
+  onImageClick,
+}: ApprovalCardItemProps) {
   const [lang, setLang] = useState<"en" | "romanUrdu">("romanUrdu");
   const [isEditing, setIsEditing] = useState(false);
   const [editedText, setEditedText] = useState(card.draftMessageRomanUrdu);
   const [submittingDecision, setSubmittingDecision] =
     useState<ApprovalDecision | null>(null);
+  const cardRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (highlighted && cardRef.current) {
+      cardRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [highlighted]);
 
   const actionMeta = ACTION_TYPE_META[card.actionType];
   const ActionIcon = actionMeta.icon;
@@ -139,7 +157,14 @@ export function ApprovalCardItem({ card, onDecide }: ApprovalCardItemProps) {
   const ResolvedIcon = resolvedBadge.icon;
 
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+    <article
+      ref={cardRef}
+      className={`rounded-2xl border bg-white p-4 shadow-2xs transition-all ${
+        highlighted
+          ? "border-amber-400 ring-2 ring-amber-400/35"
+          : "border-slate-200"
+      }`}
+    >
       {/* Top Row: Action Type + Order Code + Resolution Status */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -214,22 +239,36 @@ export function ApprovalCardItem({ card, onDecide }: ApprovalCardItemProps) {
 
       {/* Uploaded Defect Photo Preview */}
       {previewUrl && (
-        <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={previewUrl}
-            alt={`Evidence for ${card.orderCode ?? card.approvalId}`}
-            className="h-14 w-14 shrink-0 rounded-lg border border-slate-200 object-cover"
-          />
-          <div className="min-w-0">
+        <button
+          type="button"
+          onClick={() =>
+            onImageClick?.(
+              previewUrl,
+              `Defect evidence · ${card.orderCode ?? card.approvalId}`,
+            )
+          }
+          className="group mt-3 flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-2 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 cursor-pointer"
+        >
+          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewUrl}
+              alt={`Evidence for ${card.orderCode ?? card.approvalId}`}
+              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+            />
+            <span className="absolute right-1 bottom-1 rounded bg-slate-900/75 p-0.5 text-white">
+              <ZoomIn className="h-2.5 w-2.5" />
+            </span>
+          </div>
+          <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold text-slate-800">
               Floor Defect Evidence Attached
             </p>
             <p className="mt-0.5 text-[10px] text-slate-500">
-              Verified via multimodal inspection pipeline
+              Click to inspect full-size photo · Multimodal QC pipeline
             </p>
           </div>
-        </div>
+        </button>
       )}
 
       {/* Bilingual Draft Viewer & Inline Editor */}
@@ -338,26 +377,35 @@ export function ApprovalCardItem({ card, onDecide }: ApprovalCardItemProps) {
         </div>
       )}
 
-      {/* Phase-4 Ready AWS Step Functions Execution ARN Slot */}
-      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-[10px] text-slate-400">
-        <span
-          className="inline-flex max-w-[72%] items-center gap-1 truncate rounded bg-slate-50 px-1.5 py-0.5 font-mono text-slate-500 ring-1 ring-slate-200/70"
+      {/* AWS Step Functions Execution ARN & Proof Modal Trigger */}
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[10px] text-slate-400">
+        <button
+          type="button"
+          onClick={() => onOpenAwsAudit?.(card)}
+          className="inline-flex max-w-[74%] items-center gap-1 truncate rounded-md bg-slate-50 px-2 py-1 font-mono text-slate-600 ring-1 ring-slate-200/80 transition-colors hover:bg-indigo-50 hover:text-indigo-700 hover:ring-indigo-200 cursor-pointer"
           title={
             card.stepFunctionExecutionArn ??
-            "Local HITL Step Functions Bridge (ready for AWS cutover)"
+            "Inspect AWS Step Functions execution proof & audit trail"
           }
         >
-          <Cpu className="h-3 w-3 shrink-0 text-slate-400" />
+          <Cpu className="h-3 w-3 shrink-0 text-indigo-500" />
+          <span className="font-sans text-[10px] font-bold text-indigo-700">
+            AWS Proof
+          </span>
+          <span className="text-slate-300">·</span>
           <span className="truncate">
             {arnLabel ?? "sfn:local-hitl-gate"}
           </span>
-        </span>
+          <ExternalLink className="h-2.5 w-2.5 shrink-0 text-slate-400" />
+        </button>
         {card.resolvedAt ? (
-          <span className="font-mono tabular-nums">
+          <span className="shrink-0 font-mono tabular-nums">
             Resolved {formatTimePkt(card.resolvedAt)}
           </span>
         ) : (
-          <span className="font-medium text-amber-600">Awaiting sign-off</span>
+          <span className="shrink-0 font-medium text-amber-600">
+            Awaiting sign-off
+          </span>
         )}
       </div>
     </article>

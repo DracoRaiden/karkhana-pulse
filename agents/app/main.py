@@ -29,6 +29,8 @@ from agents.app.graph.workflow import (
     compile_floor_workflow,
     run_floor_workflow,
 )
+from agents.app.services.aws_hitl_bridge import StepFunctionsHitlBridge
+from agents.app.services.aws_state_repo import DynamoDbWorkshopStateRepo
 from agents.app.services.bedrock_client import BedrockClient
 from agents.app.services.fallback_parser import (
     BootstrapParser,
@@ -80,6 +82,19 @@ def _sanitize_filename(filename: str) -> str:
     return cleaned or "upload.bin"
 
 
+def is_aws_storage_ready(cfg: Settings) -> bool:
+    """Return True when all required AWS Storage & Step Functions env vars are populated."""
+    required = (
+        cfg.S3_MEDIA_BUCKET,
+        cfg.DDB_ORDERS_TABLE,
+        cfg.DDB_WORKERS_STOCK_TABLE,
+        cfg.DDB_FLOOR_EVENTS_TABLE,
+        cfg.DDB_APPROVALS_TABLE,
+        cfg.STEP_FUNCTIONS_HITL_ARN,
+    )
+    return all(bool(val and val.strip()) for val in required)
+
+
 def create_app(
     app_settings: Settings | None = None,
     state_repo: WorkshopStateRepo | None = None,
@@ -91,10 +106,22 @@ def create_app(
     intake_agent: IntakeAgent | None = None,
     recovery_agent: RecoveryCommsAgent | None = None,
     hitl_bridge: HitlBridge | None = None,
+    dynamodb_resource: Any | None = None,
+    sfn_client: Any | None = None,
 ) -> FastAPI:
     """Create and configure the Karkhana Pulse FastAPI application."""
     cfg = app_settings or default_settings
-    repo = state_repo or LocalWorkshopStateRepo(seed_file_path=cfg.SEED_FILE_PATH)
+    if state_repo is not None:
+        repo: WorkshopStateRepo = state_repo
+    elif cfg.STORAGE_MODE == "aws":
+        repo = DynamoDbWorkshopStateRepo(
+            app_settings=cfg,
+            dynamodb_resource=dynamodb_resource,
+            seed_file_path=cfg.SEED_FILE_PATH,
+        )
+    else:
+        repo = LocalWorkshopStateRepo(seed_file_path=cfg.SEED_FILE_PATH)
+
     default_local_parser = DeterministicLocalParser()
     f_parser: FloorEventParser = floor_parser or default_local_parser
     loader = media_loader or MediaLoader(app_settings=cfg)
@@ -117,7 +144,16 @@ def create_app(
         fallback_parser=default_local_parser,
     )
 
-    bridge = hitl_bridge or LocalHitlBridge(repo)
+    if hitl_bridge is not None:
+        bridge: HitlBridge = hitl_bridge
+    elif cfg.STORAGE_MODE == "aws":
+        bridge = StepFunctionsHitlBridge(
+            state_repo=repo,
+            app_settings=cfg,
+            sfn_client=sfn_client,
+        )
+    else:
+        bridge = LocalHitlBridge(repo)
     ws_manager = ConnectionManager()
 
     workflow_deps = FloorWorkflowDeps(
@@ -174,6 +210,7 @@ def create_app(
             "llmMode": cfg.LLM_MODE,
             "sttMode": cfg.STT_MODE,
             "bedrockModelId": cfg.BEDROCK_MODEL_ID,
+            "awsReady": is_aws_storage_ready(cfg),
             "isSyntheticData": True,
         }
 
@@ -245,7 +282,7 @@ def create_app(
         response_model_by_alias=True,
     )
     async def bootstrap_workshop(req: BootstrapRequest) -> BootstrapResponse:
-        if isinstance(repo, LocalWorkshopStateRepo):
+        if isinstance(repo, (LocalWorkshopStateRepo, DynamoDbWorkshopStateRepo)):
             base_seed = repo.load_seed_snapshot()
         else:
             base_seed = repo.reset_to_seed()

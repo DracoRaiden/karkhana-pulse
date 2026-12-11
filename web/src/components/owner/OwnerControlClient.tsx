@@ -5,14 +5,17 @@ import Link from "next/link";
 import {
   AlertTriangle,
   BellRing,
-  Boxes,
+  Compass,
   Kanban,
   RefreshCw,
   Smartphone,
   UploadCloud,
   Wallet,
 } from "lucide-react";
-import type { ApprovalDecisionRequest } from "@/types/contracts";
+import type {
+  ApprovalDecisionRequest,
+  BootstrapResponse,
+} from "@/types/contracts";
 import { useWorkshopSync } from "@/hooks/useWorkshopSync";
 import { ApiError, submitApprovalDecision } from "@/lib/api";
 import { formatPkr, formatTimePkt } from "@/lib/format";
@@ -20,6 +23,9 @@ import { ValueKpiStrip } from "@/components/owner/ValueKpiStrip";
 import { ProfitShieldBanner } from "@/components/owner/ProfitShieldBanner";
 import { KanbanBoard } from "@/components/owner/KanbanBoard";
 import { HitlApprovalDrawer } from "@/components/owner/HitlApprovalDrawer";
+import { BootstrapPanel } from "@/components/owner/BootstrapPanel";
+import { KarigarWagesStockPanel } from "@/components/owner/KarigarWagesStockPanel";
+import { JudgeTourPopover } from "@/components/owner/JudgeTourPopover";
 
 type OwnerTab = "twin" | "wages-stock" | "bootstrap";
 
@@ -36,6 +42,8 @@ export function OwnerControlClient() {
 
   const [activeTab, setActiveTab] = useState<OwnerTab>("twin");
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
+  const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
+  const [tourOpen, setTourOpen] = useState<boolean>(false);
 
   const threatenedOrders = useMemo(() => {
     const orders = state?.orders ?? [];
@@ -50,15 +58,39 @@ export function OwnerControlClient() {
   const stockCount = state?.stock.length ?? 0;
   const lowStockCount = useMemo(
     () =>
-      (state?.stock ?? []).filter((s) => s.currentQty <= s.reorderThreshold)
+      (state?.stock ?? []).filter((s) => s.currentQty < s.reorderThreshold)
         .length,
     [state?.stock],
   );
-  const totalAccruedWages = useMemo(
-    () =>
-      (state?.workers ?? []).reduce((sum, w) => sum + w.accruedWagePkr, 0),
-    [state?.workers],
-  );
+
+  const openApprovalsDrawer = (approvalId?: string) => {
+    setFocusApprovalId(approvalId ?? null);
+    setDrawerOpen(true);
+  };
+
+  const handleCloseDrawer = () => {
+    setDrawerOpen(false);
+    setFocusApprovalId(null);
+  };
+
+  const handleOpenFloorQr = () => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("karkhana:open-floor-qr"));
+    }
+  };
+
+  const handleBootstrapped = (response: BootstrapResponse) => {
+    applySnapshot(
+      response.state,
+      response.state.orders.map((o) => o.orderCode),
+    );
+    pushToast({
+      title: "Digital Production Twin Seeded",
+      description: `${response.ordersSeeded} orders, ${response.workersSeeded} karigars, and ${response.stockSeeded} stock SKUs are now live.`,
+      tone: "success",
+      durationMs: 5000,
+    });
+  };
 
   const handleApprovalDecision = async (
     approvalId: string,
@@ -138,7 +170,7 @@ export function OwnerControlClient() {
 
           <button
             type="button"
-            onClick={() => setDrawerOpen(true)}
+            onClick={() => openApprovalsDrawer()}
             className={`inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold shadow-2xs transition-all cursor-pointer ${
               pendingApprovals.length > 0
                 ? "bg-amber-500 text-white hover:bg-amber-600"
@@ -215,12 +247,26 @@ export function OwnerControlClient() {
           </button>
         </div>
 
-        {/* Phase-4 hook slot: Judge Interactive Tour & Audit Controls */}
+        {/* Phase-4 Toolbar: Judge Interactive Tour Trigger */}
         <div
           data-slot="phase4-owner-toolbar"
-          className="hidden items-center gap-2 text-[11px] text-slate-400 sm:flex"
+          className="flex items-center gap-2.5"
         >
-          <span>4-Stage Live Twin · WebSocket Enabled</span>
+          <span className="hidden text-[11px] text-slate-400 md:inline">
+            4-Stage Live Twin · WebSocket Enabled
+          </span>
+          <button
+            type="button"
+            onClick={() => setTourOpen((v) => !v)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer ${
+              tourOpen
+                ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+            }`}
+          >
+            <Compass className="h-3.5 w-3.5 text-emerald-600" />
+            <span>Judge Tour</span>
+          </button>
         </div>
       </div>
 
@@ -254,7 +300,7 @@ export function OwnerControlClient() {
           <ValueKpiStrip
             state={state}
             loading={loading}
-            onOpenApprovals={() => setDrawerOpen(true)}
+            onOpenApprovals={() => openApprovalsDrawer()}
           />
 
           {/* Conditional Profit Shield Banner */}
@@ -262,7 +308,7 @@ export function OwnerControlClient() {
             pkrAtRisk={state?.pkrAtRisk ?? 0}
             threatenedOrders={threatenedOrders}
             pendingApprovalCount={pendingApprovals.length}
-            onReviewOptions={() => setDrawerOpen(true)}
+            onReviewOptions={() => openApprovalsDrawer()}
           />
 
           {/* 4-Column Kanban Production Twin */}
@@ -275,103 +321,62 @@ export function OwnerControlClient() {
         </div>
       )}
 
-      {/* TAB 2: Phase-4 Placeholder — Karigar Wages & Stock */}
+      {/* TAB 2: Karigar Wages & Raw Material Stock */}
       {activeTab === "wages-stock" && (
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xs">
-          <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-indigo-200 bg-indigo-50 text-indigo-600">
-            <Boxes className="h-5 w-5" />
-          </span>
-          <p className="mt-3 font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-            Coming in Phase 4
-          </p>
-          <h2 className="mt-1 text-lg font-bold text-slate-900">
-            Karigar Piece-Rate Ledger, Stock Monitor &amp; WhatsApp Pay Slips
-          </h2>
-          <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-slate-600">
-            Full per-karigar piece-rate earnings, rework holdbacks, one-tap
-            Roman Urdu WhatsApp Pay Slip previews, and fabric reorder tracking
-            will plug directly into this slot in Phase 4.
-          </p>
-
-          <div className="mx-auto mt-6 grid max-w-xl grid-cols-3 gap-3 text-left">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
-                Active Karigars
-              </p>
-              <p className="mt-1 font-mono text-lg font-bold text-slate-900 tabular-nums">
-                {workersCount}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
-                Accrued Today
-              </p>
-              <p className="mt-1 font-mono text-lg font-bold text-emerald-700 tabular-nums">
-                {formatPkr(totalAccruedWages)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
-                Stock SKUs ({lowStockCount} low)
-              </p>
-              <p className="mt-1 font-mono text-lg font-bold text-slate-900 tabular-nums">
-                {stockCount}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("twin")}
-            className="mt-6 inline-flex h-9 items-center rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
-          >
-            Back to Production Twin
-          </button>
-        </section>
+        <KarigarWagesStockPanel
+          workers={state?.workers ?? []}
+          stock={state?.stock ?? []}
+          pendingApprovals={pendingApprovals}
+          referenceIso={state?.lastUpdated}
+          onReviewApproval={(approvalId) => openApprovalsDrawer(approvalId)}
+          onPaySlipCopied={(workerName, lang) =>
+            pushToast({
+              title: "WhatsApp Pay Slip copied",
+              description: `${workerName}'s ${
+                lang === "romanUrdu" ? "Roman Urdu" : "English"
+              } pay slip is ready to paste into WhatsApp.`,
+              tone: "success",
+              durationMs: 3500,
+            })
+          }
+        />
       )}
 
-      {/* TAB 3: Phase-4 Placeholder — Day-0 Bootstrap */}
+      {/* TAB 3: Day-0 Zero-Training Bootstrap */}
       {activeTab === "bootstrap" && (
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xs">
-          <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-600">
-            <UploadCloud className="h-5 w-5" />
-          </span>
-          <p className="mt-3 font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-            Coming in Phase 4
-          </p>
-          <h2 className="mt-1 text-lg font-bold text-slate-900">
-            Day-0 Zero-ERP Workshop Bootstrap
-          </h2>
-          <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-slate-600">
-            Paste a factory WhatsApp chat export or snap a handwritten order
-            register photo to seed orders, karigars, and fabric inventory via{" "}
-            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-800">
-              POST /api/bootstrap
-            </code>
-            . Currently running synthetic seed with{" "}
-            <span className="font-mono font-bold text-slate-800 tabular-nums">
-              {state?.orders.length ?? 0}
-            </span>{" "}
-            orders.
-          </p>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("twin")}
-            className="mt-6 inline-flex h-9 items-center rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
-          >
-            Back to Production Twin
-          </button>
-        </section>
+        <BootstrapPanel
+          currentOrdersCount={state?.orders.length ?? 0}
+          currentWorkersCount={workersCount}
+          currentStockCount={stockCount}
+          onBootstrapped={handleBootstrapped}
+          onViewTwin={() => setActiveTab("twin")}
+          onError={(title, detail) =>
+            pushToast({
+              title,
+              description: detail,
+              tone: "error",
+            })
+          }
+        />
       )}
 
       {/* Slide-Over HITL Approval Queue Drawer */}
       <HitlApprovalDrawer
         open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
+        onClose={handleCloseDrawer}
         pendingApprovals={pendingApprovals}
         resolvedApprovals={resolvedApprovals}
+        focusApprovalId={focusApprovalId}
         onDecide={handleApprovalDecision}
+      />
+
+      {/* Lightweight Non-Blocking Judge Interactive Tour */}
+      <JudgeTourPopover
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        onSelectTab={setActiveTab}
+        onOpenApprovals={() => openApprovalsDrawer()}
+        onOpenFloorQr={handleOpenFloorQr}
       />
     </div>
   );

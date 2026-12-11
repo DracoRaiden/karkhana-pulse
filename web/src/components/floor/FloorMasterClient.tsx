@@ -25,6 +25,7 @@ import {
 import type { DemoScenarioTrigger } from "@/lib/demoScenarios";
 import { FloorEventBubble } from "@/components/floor/FloorEventBubble";
 import { QuickScenarioStrip } from "@/components/floor/QuickScenarioStrip";
+import { ImageLightboxModal } from "@/components/shared/ImageLightboxModal";
 
 const STATIONS: { id: ProductionStage; label: string }[] = [
   { id: "CUTTING", label: "Cutting" },
@@ -748,34 +749,11 @@ export function FloorMasterClient() {
       </div>
 
       {/* Photo Lightbox Modal */}
-      {lightboxUrl && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 p-4 backdrop-blur-xs"
-          onClick={() => setLightboxUrl(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className="relative max-w-lg overflow-hidden rounded-2xl bg-white p-2 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setLightboxUrl(null)}
-              className="absolute top-3 right-3 rounded-full bg-slate-900/75 p-1.5 text-white hover:bg-slate-900 cursor-pointer"
-              aria-label="Close image preview"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={lightboxUrl}
-              alt="Defect inspection preview"
-              className="max-h-[75vh] w-full rounded-xl object-contain"
-            />
-          </div>
-        </div>
-      )}
+      <ImageLightboxModal
+        imageUrl={lightboxUrl}
+        caption="Floor defect photo inspection preview"
+        onClose={() => setLightboxUrl(null)}
+      />
     </div>
   );
 }

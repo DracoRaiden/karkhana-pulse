@@ -45,9 +45,13 @@ export function TopNav() {
   const [justReset, setJustReset] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      setFloorUrl(`${window.location.origin}/floor`);
-    }
+    if (typeof window === "undefined") return;
+    setFloorUrl(`${window.location.origin}/floor`);
+    const onOpenFloorQr = () => setQrOpen(true);
+    window.addEventListener("karkhana:open-floor-qr", onOpenFloorQr);
+    return () => {
+      window.removeEventListener("karkhana:open-floor-qr", onOpenFloorQr);
+    };
   }, []);
 
   useEffect(() => {

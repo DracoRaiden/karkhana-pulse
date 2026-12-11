@@ -6,6 +6,8 @@
 import type {
   ApprovalDecisionRequest,
   ApprovalDecisionResponse,
+  BootstrapRequest,
+  BootstrapResponse,
   FloorEventRequest,
   FloorEventResponse,
   UploadUrlRequest,
@@ -20,6 +22,7 @@ export interface HealthResponse {
   llmMode: string;
   sttMode: string;
   bedrockModelId: string;
+  awsReady?: boolean;
   isSyntheticData: boolean;
 }
 
@@ -157,6 +160,15 @@ export function submitApprovalDecision(
       body: JSON.stringify(req),
     },
   );
+}
+
+export function bootstrapWorkshop(
+  req: BootstrapRequest,
+): Promise<BootstrapResponse> {
+  return requestJson<BootstrapResponse>("/api/bootstrap", {
+    method: "POST",
+    body: JSON.stringify(req),
+  });
 }
 
 export function resetDemoWorkshop(): Promise<WorkshopStateSnapshot> {

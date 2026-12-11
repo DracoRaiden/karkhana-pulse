@@ -4,12 +4,15 @@ import React, { useEffect, useState } from "react";
 import { BellRing, CheckCircle2, ShieldCheck, X } from "lucide-react";
 import type { ApprovalCard, ApprovalDecisionRequest } from "@/types/contracts";
 import { ApprovalCardItem } from "@/components/owner/ApprovalCardItem";
+import { AwsAuditModal } from "@/components/owner/AwsAuditModal";
+import { ImageLightboxModal } from "@/components/shared/ImageLightboxModal";
 
 interface HitlApprovalDrawerProps {
   open: boolean;
   onClose: () => void;
   pendingApprovals: ApprovalCard[];
   resolvedApprovals: ApprovalCard[];
+  focusApprovalId?: string | null;
   onDecide: (
     approvalId: string,
     req: ApprovalDecisionRequest,
@@ -21,25 +24,37 @@ export function HitlApprovalDrawer({
   onClose,
   pendingApprovals,
   resolvedApprovals,
+  focusApprovalId = null,
   onDecide,
 }: HitlApprovalDrawerProps) {
   const [activeTab, setActiveTab] = useState<"pending" | "resolved">("pending");
+  const [auditCard, setAuditCard] = useState<ApprovalCard | null>(null);
+  const [lightbox, setLightbox] = useState<{
+    url: string;
+    caption?: string;
+  } | null>(null);
 
-  // Auto-switch back to Pending whenever new pending cards arrive and drawer opens
+  // Auto-switch back to Pending whenever new pending cards arrive or focused card is pending
   useEffect(() => {
-    if (open && pendingApprovals.length > 0) {
+    if (!open) return;
+    if (focusApprovalId) {
+      const inResolved = resolvedApprovals.some(
+        (c) => c.approvalId === focusApprovalId,
+      );
+      setActiveTab(inResolved ? "resolved" : "pending");
+    } else if (pendingApprovals.length > 0) {
       setActiveTab("pending");
     }
-  }, [open, pendingApprovals.length]);
+  }, [open, pendingApprovals.length, focusApprovalId, resolvedApprovals]);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !auditCard && !lightbox) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, auditCard, lightbox]);
 
   if (!open) return null;
 
@@ -152,13 +167,30 @@ export function HitlApprovalDrawer({
                 <ApprovalCardItem
                   key={card.approvalId}
                   card={card}
+                  highlighted={Boolean(
+                    focusApprovalId && card.approvalId === focusApprovalId,
+                  )}
                   onDecide={activeTab === "pending" ? onDecide : undefined}
+                  onOpenAwsAudit={setAuditCard}
+                  onImageClick={(url, caption) =>
+                    setLightbox({ url, caption })
+                  }
                 />
               ))}
             </div>
           )}
         </div>
       </aside>
+
+      {/* AWS Step Functions Proof & Audit Modal */}
+      <AwsAuditModal card={auditCard} onClose={() => setAuditCard(null)} />
+
+      {/* Full-Size Defect Photo Lightbox */}
+      <ImageLightboxModal
+        imageUrl={lightbox?.url ?? null}
+        caption={lightbox?.caption}
+        onClose={() => setLightbox(null)}
+      />
     </div>
   );
 }
