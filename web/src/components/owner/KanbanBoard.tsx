@@ -186,7 +186,7 @@ export function KanbanBoard({
       </div>
 
       {/* Desktop 4-Column Kanban Grid */}
-      <div className="hidden grid-cols-4 gap-4 lg:grid">
+      <div className="hidden gap-5 lg:grid lg:grid-cols-4">
         {STAGES.map((stageMeta) => renderColumn(stageMeta))}
       </div>
     </section>

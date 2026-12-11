@@ -66,7 +66,7 @@ export function LaunchCtaSection() {
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <MagneticButton
-                  href="/owner?tour=start"
+                  href="/demo"
                   sheenClassName="via-[#065F46]/15"
                   className="min-h-12 w-full items-center justify-center rounded-xl bg-white px-6 text-base font-bold text-[#065F46] shadow-sm transition-colors hover:bg-[#ECFDF5] sm:w-auto"
                 >
@@ -181,7 +181,7 @@ export function LaunchCtaSection() {
           </span>
           <div className="flex items-center gap-6">
             <Link
-              href="/owner?tour=start"
+              href="/owner"
               className="inline-flex min-h-12 items-center text-[#374151] transition-colors hover:text-[#065F46]"
             >
               Owner Board

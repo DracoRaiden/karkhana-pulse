@@ -268,7 +268,7 @@ export function InteractiveHero() {
               className="mt-9 flex flex-col items-stretch justify-center gap-3.5 sm:flex-row sm:items-center"
             >
               <MagneticButton
-                href="/owner?tour=start"
+                href="/demo"
                 className="min-h-13 w-full items-center justify-center rounded-xl bg-[#065F46] px-7 text-base font-semibold text-white shadow-sm transition-colors hover:bg-[#047857] sm:w-auto"
               >
                 <span>Launch Real Workshop</span>
