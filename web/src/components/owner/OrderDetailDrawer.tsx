@@ -311,7 +311,7 @@ export function OrderDetailDrawer({
                     <AlertCircle className="h-4 w-4 shrink-0" />
                     <span>
                       {order.defectQty} defective piece
-                      {order.defectQty > 1 ? "s" : ""} flagged on floor
+                      {order.defectQty > 1 ? "s" : ""} reported by karigar
                     </span>
                   </div>
                 )}
@@ -488,8 +488,8 @@ export function OrderDetailDrawer({
 
                 {timelineItems.length === 0 ? (
                   <p className="mt-3 text-base text-[#4B5563]">
-                    No floor events or AI approvals logged for {order.orderCode}{" "}
-                    yet.
+                    No karigar updates or AI approvals logged for{" "}
+                    {order.orderCode} yet.
                   </p>
                 ) : (
                   <ol className="mt-4 space-y-3 border-l-2 border-[#E2DFD7] pl-4">
@@ -516,7 +516,7 @@ export function OrderDetailDrawer({
                             <p className="mt-1.5 text-base leading-relaxed text-[#374151]">
                               {evt.rawText ||
                                 evt.transcript ||
-                                "Media floor report"}
+                                "Media karigar report"}
                             </p>
                             {previewUrl && (
                               <button
@@ -527,7 +527,7 @@ export function OrderDetailDrawer({
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   src={previewUrl}
-                                  alt={`Floor evidence for ${order.orderCode}`}
+                                  alt={`Karigar evidence for ${order.orderCode}`}
                                   className="h-24 w-36 object-cover"
                                 />
                               </button>
@@ -613,7 +613,7 @@ export function OrderDetailDrawer({
 
           <ImageLightboxModal
             imageUrl={lightboxUrl}
-            caption={`Floor defect photo · ${order.orderCode}`}
+            caption={`Karigar defect photo · ${order.orderCode}`}
             onClose={() => setLightboxUrl(null)}
           />
         </motion.div>

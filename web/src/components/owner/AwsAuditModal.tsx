@@ -53,14 +53,14 @@ function buildStateMachineNodes(card: ApprovalCard): StepperNode[] {
     },
     {
       step: 3,
-      title: "Owner Human Decision",
+      title: "Management Decision",
       subtitle: isPending
-        ? "Waiting for Haji Faisal sign-off"
+        ? "Waiting for management sign-off"
         : isRejected
-          ? "Owner rejected proposal"
+          ? "Management rejected proposal"
           : card.status === "EDITED_APPROVED"
-            ? "Owner edited draft & approved"
-            : "Owner approved proposal",
+            ? "Management edited draft & approved"
+            : "Management approved proposal",
       state: isPending ? "upcoming" : isRejected ? "rejected" : "done",
     },
     {
@@ -100,7 +100,7 @@ function buildAiReasoning(card: ApprovalCard): {
       const mathPart =
         card.pkrProtected > 0
           ? ` Spend ${formatPkr(card.fixCostPkr)} overtime to protect ${formatPkr(card.pkrProtected)} (${formatPkr(card.netPkrSaved)} net saved).`
-          : " Overtime spend always requires owner sign-off first.";
+          : " Overtime spend always requires management sign-off first.";
       return {
         headline: "Profit Shield Overtime Recommendation",
         explanation: `${workerPart} restores the breached cutoff without risking other deadlines.${mathPart}`,
@@ -123,14 +123,14 @@ function buildAiReasoning(card: ApprovalCard): {
       return {
         headline: "External Buyer Communication Gate",
         explanation:
-          "Karkhana Pulse never contacts external export buyers without owner review. You can toggle English or Roman Urdu and edit the draft before dispatch.",
+          "Karkhana Pulse never contacts external export buyers without management review. You can toggle English or Roman Urdu and edit the draft before dispatch.",
       };
 
     case "WORKER_WAGE_REVIEW":
       return {
         headline: "Fair Worker Pay Guardrail (Zero Auto-Deduction)",
         explanation:
-          "Earned piece-rate wages stay untouched when a machine or defect incident occurs. Any rework hold requires explicit owner inspection and sign-off.",
+          "Earned piece-rate wages stay untouched when a machine or defect incident occurs. Any rework hold requires explicit management inspection and sign-off.",
       };
   }
 }

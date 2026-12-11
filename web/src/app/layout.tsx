@@ -24,9 +24,9 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Karkhana Pulse — Digital Production Twin & AI Floor Manager",
+  title: "Karkhana Pulse — Digital Production Twin & AI Workshop Management",
   description:
-    "WhatsApp-native Digital Production Twin for Pakistani workshops. Floor staff speak in Urdu; owners get live bottlenecks, rupee impact, and one-tap HITL control (Synthetic Data).",
+    "WhatsApp-native Digital Production Twin for Pakistani workshops. Karigars speak in Urdu; management gets live bottlenecks, rupee impact, and one-tap approval control (Synthetic Data).",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],

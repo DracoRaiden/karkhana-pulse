@@ -109,8 +109,8 @@ export function ApprovalsPanel({
                 All caught up — no actions waiting for approval
               </h2>
               <p className="mx-auto mt-1.5 max-w-md text-base text-[#4B5563]">
-                Simulate a live floor disruption or send a report from the Floor
-                App to see AI rescue proposals appear here.
+                Simulate a live karigar disruption or send a report from the
+                Karigar App to see AI rescue proposals appear here.
               </p>
               <div className="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
                 <button
@@ -127,7 +127,7 @@ export function ApprovalsPanel({
                   <span>
                     {isSimulatingCrisis
                       ? "Simulating Crisis…"
-                      : "Simulate a Floor Crisis"}
+                      : "Simulate a Karigar Crisis"}
                   </span>
                 </button>
                 <Link
@@ -135,7 +135,7 @@ export function ApprovalsPanel({
                   className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#E2DFD7] bg-white px-5 text-base font-semibold text-[#111827] transition-colors hover:bg-[#F7F6F2]"
                 >
                   <Smartphone className="h-4 w-4 text-[#065F46]" />
-                  <span>Open Floor App</span>
+                  <span>Open Karigar App</span>
                 </Link>
               </div>
             </div>

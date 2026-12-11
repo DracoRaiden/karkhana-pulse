@@ -272,7 +272,7 @@ export function ApprovalCardItem({
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-[#111827]">
-              Floor defect photo attached
+              Karigar defect photo attached
             </p>
             <p className="mt-0.5 text-sm text-[#4B5563]">
               Tap to inspect full size

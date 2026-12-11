@@ -316,7 +316,7 @@ export function InteractiveBentoSection() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src="/demo/stained-polo-shirt.jpg"
-                      alt="Real oil-stained navy polo shirt reported from stitching floor"
+                      alt="Real oil-stained navy polo shirt reported by a karigar"
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                     />
 
@@ -527,10 +527,10 @@ export function InteractiveBentoSection() {
                           )}
                           <span>
                             {antiFraudTier === "small"
-                              ? `Verified · Single photo matches small claim. Wage hold (PKR ${reviewHoldPkr.toLocaleString("en-US")}) sent for owner review — earned pay untouched.`
+                              ? `Verified · Single photo matches small claim. Wage hold (PKR ${reviewHoldPkr.toLocaleString("en-US")}) sent for management review — earned pay untouched.`
                               : antiFraudTier === "medium"
                                 ? `Photo Mismatch (1 shirt shown vs. ${affectedQty} claimed) · Group photo or scrap-bin count required before releasing ${clothNeeded.toFixed(2)}m cloth.`
-                                : `High-Risk Bulk Claim (1 shirt shown vs. ${affectedQty} claimed) · Physical scrap-bin check & owner approval required before releasing ${clothNeeded.toFixed(2)}m cloth or requesting restock.`}
+                                : `High-Risk Bulk Claim (1 shirt shown vs. ${affectedQty} claimed) · Physical scrap-bin check & management approval required before releasing ${clothNeeded.toFixed(2)}m cloth or requesting restock.`}
                           </span>
                         </div>
                       </motion.div>
@@ -674,8 +674,8 @@ export function InteractiveBentoSection() {
                           <div className="flex items-start gap-2 text-sm font-bold text-[#B45309]">
                             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                             <span>
-                              15 stained shirts (PKR 1,575) · Waiting for Owner
-                              Review
+                              15 stained shirts (PKR 1,575) · Waiting for
+                              Management Review
                             </span>
                           </div>
                           <p className="text-sm font-medium text-[#374151]">
@@ -738,7 +738,7 @@ export function InteractiveBentoSection() {
                 </div>
 
                 <h3 className="mt-4 text-xl font-bold tracking-tight text-[#111827]">
-                  Owner Approval in 1 Tap
+                  Management Approval in 1 Tap
                 </h3>
                 <p className="mt-1 text-base text-[#374151]">
                   AI writes the fix and message. Nothing is sent until you tap
@@ -917,7 +917,7 @@ export function InteractiveBentoSection() {
 
     <ImageLightboxModal
       imageUrl={lightboxOpen ? "/demo/stained-polo-shirt.jpg" : null}
-      caption="Real oil-stained navy polo shirt · 1 shirt visible in floor photo"
+      caption="Real oil-stained navy polo shirt · 1 shirt visible in karigar photo"
       onClose={() => setLightboxOpen(false)}
     />
     </>

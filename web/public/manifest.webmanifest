@@ -1,7 +1,7 @@
 {
   "name": "Karkhana Pulse",
   "short_name": "Karkhana",
-  "description": "WhatsApp-native Digital Production Twin & AI Floor Manager for Pakistani micro-factories (Synthetic Data).",
+  "description": "WhatsApp-native Digital Production Twin for Pakistani workshops connecting Karigars and Management (Synthetic Data).",
   "start_url": "/floor",
   "display": "standalone",
   "theme_color": "#0F172A",

@@ -73,11 +73,11 @@ export function LaunchCtaSection() {
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <MagneticButton
-                  href="/demo"
+                  href="/owner"
                   sheenClassName="via-[#065F46]/15"
                   className="min-h-12 w-full items-center justify-center rounded-xl bg-white px-6 text-base font-bold text-[#065F46] shadow-sm transition-colors hover:bg-[#ECFDF5] sm:w-auto"
                 >
-                  <span>Open Owner Control Room</span>
+                  <span>Open Management Panel</span>
                   <ArrowRight className="kp-mag-arrow h-5 w-5" />
                 </MagneticButton>
 
@@ -91,7 +91,7 @@ export function LaunchCtaSection() {
                     className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-6 text-base font-semibold text-white transition-colors hover:bg-white/20 sm:w-auto"
                   >
                     <Smartphone className="h-5 w-5 text-[#A7F3D0]" />
-                    <span>Open Floor App</span>
+                    <span>Open Karigar App</span>
                   </Link>
                 </motion.div>
               </div>
@@ -172,7 +172,7 @@ export function LaunchCtaSection() {
                     />
                   </div>
                   <p className="mt-3.5 text-base font-bold text-[#111827]">
-                    Scan to test Floor Phone
+                    Scan to test Karigar&apos;s Phone
                   </p>
                 </div>
               </SpotlightTiltCard>
@@ -191,13 +191,13 @@ export function LaunchCtaSection() {
               href="/owner"
               className="inline-flex min-h-12 items-center text-[#374151] transition-colors hover:text-[#065F46]"
             >
-              Owner Board
+              Management Board
             </Link>
             <Link
               href="/floor"
               className="inline-flex min-h-12 items-center text-[#374151] transition-colors hover:text-[#065F46]"
             >
-              Floor Phone
+              Karigar&apos;s Phone
             </Link>
           </div>
         </footer>

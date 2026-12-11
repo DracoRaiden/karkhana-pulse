@@ -82,7 +82,7 @@ const SCENARIO_DISPLAY: Record<
   "scenario-1-hero-disruption": {
     title: "Machine Jam + Oil Stain Photo",
     description:
-      "Attaches stained shirt photo & triggers a PKR 45,000 cutoff alert on Owner Board.",
+      "Attaches stained shirt photo & triggers a PKR 45,000 cutoff alert on Management Board.",
     icon: AlertTriangle,
     iconTone: "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]",
   },
@@ -515,29 +515,29 @@ export function FloorMasterClient() {
 
       if (response.createdApprovals.length > 0) {
         pushToast({
-          title: `Sent · ${response.createdApprovals.length} Owner approval${
+          title: `Sent · ${response.createdApprovals.length} Management approval${
             response.createdApprovals.length > 1 ? "s" : ""
           } created`,
           description:
             response.rippleImpact?.summary ??
-            "Owner workspace updated live.",
+            "Management Panel updated live.",
           tone: "warning",
           durationMs: 6000,
           action: {
-            label: "View on Owner Board",
+            label: "View on Management Board",
             href: "/owner",
           },
         });
       } else {
         pushToast({
-          title: "Floor update sent",
+          title: "Karigar update sent",
           description: response.parsedEvent.orderCode
-            ? `${response.parsedEvent.orderCode} updated on Owner Board.`
+            ? `${response.parsedEvent.orderCode} updated on Management Board.`
             : "Workshop updated live.",
           tone: "success",
           durationMs: 4500,
           action: {
-            label: "View on Owner Board",
+            label: "View on Management Board",
             href: "/owner",
           },
         });
@@ -547,7 +547,7 @@ export function FloorMasterClient() {
       const detail =
         err instanceof ApiError
           ? err.detail
-          : "Could not submit floor event to backend.";
+          : "Could not submit karigar update to backend.";
       pushToast({
         title: "Submission failed",
         description: detail,
@@ -665,14 +665,14 @@ export function FloorMasterClient() {
           </Link>
 
           <h1 className="text-base font-semibold tracking-tight text-[#111827]">
-            Floor App
+            Karigar App
           </h1>
 
           <Link
             href="/owner"
             className="inline-flex min-h-10 items-center rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 text-sm font-semibold text-[#065F46] transition-colors hover:bg-[#D1FAE5]"
           >
-            Owner View
+            Management
           </Link>
         </header>
 
@@ -683,7 +683,7 @@ export function FloorMasterClient() {
             value={activeTab}
             onChange={setActiveTab}
             layoutId="floor-panel-tab"
-            ariaLabel="Floor app panels"
+            ariaLabel="Karigar app panels"
             equalWidth
             className="w-full rounded-xl border border-[#E2DFD7] bg-white p-1"
             buttonClassName="min-h-10 rounded-lg px-3 py-1.5 text-sm font-semibold sm:text-[15px]"
@@ -717,10 +717,10 @@ export function FloorMasterClient() {
 
               <label className="flex min-w-0 items-center gap-2 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] px-3">
                 <span className="shrink-0 text-sm font-medium text-[#4B5563]">
-                  Master
+                  Karigar
                 </span>
                 <select
-                  aria-label="Select floor supervisor"
+                  aria-label="Select karigar"
                   value={submittedBy}
                   onChange={(e) => setSubmittedBy(e.target.value)}
                   className="h-11 min-w-0 flex-1 truncate bg-transparent text-sm font-semibold text-[#111827] focus:outline-none"
@@ -739,7 +739,7 @@ export function FloorMasterClient() {
               {floorEvents.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center p-6 text-center">
                   <p className="text-base font-semibold text-[#111827]">
-                    No floor updates yet
+                    No karigar updates yet
                   </p>
                   <p className="mt-1.5 max-w-[300px] text-base leading-relaxed text-[#4B5563]">
                     Send an Urdu or English note, snap a defect photo, or try a
@@ -769,7 +769,7 @@ export function FloorMasterClient() {
                 <span>
                   {uploadingImage || uploadingAudio
                     ? "Uploading media…"
-                    : "Updating Owner Board…"}
+                    : "Updating Management Board…"}
                 </span>
               </div>
             )}
@@ -968,8 +968,8 @@ export function FloorMasterClient() {
                   type="submit"
                   disabled={!canSend}
                   className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#065F46] text-white shadow-xs transition-all hover:bg-[#047857] disabled:cursor-not-allowed disabled:bg-[#EFECE4] disabled:text-[#6B7280] cursor-pointer"
-                  title="Send floor update"
-                  aria-label="Send floor update"
+                  title="Send karigar update"
+                  aria-label="Send karigar update"
                 >
                   {submitting ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
@@ -987,8 +987,8 @@ export function FloorMasterClient() {
           <div className="kp-scroll min-h-0 flex-1 space-y-5 overflow-y-auto bg-[#F7F6F2] p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-5">
             <div>
               <p className="text-base text-[#374151]">
-                Tap any calibrated scenario to fire a live floor report and
-                watch the Owner Board react.
+                Tap any calibrated scenario to fire a live karigar report and
+                watch the Management Board react.
               </p>
             </div>
 
@@ -1034,10 +1034,10 @@ export function FloorMasterClient() {
             {/* Scannable QR Code Card */}
             <section className="rounded-2xl border border-[#E2DFD7] bg-white p-6 text-center shadow-2xs">
               <h2 className="text-base font-semibold text-[#111827]">
-                Scan to open Floor App on your real phone
+                Scan to open Karigar App on your real phone
               </h2>
               <p className="mt-1 text-sm text-[#4B5563]">
-                Keep Owner Workspace open on desktop while testing live from
+                Keep Management Panel open on desktop while testing live from
                 mobile.
               </p>
 
@@ -1094,7 +1094,7 @@ export function FloorMasterClient() {
       {/* Photo Lightbox Modal */}
       <ImageLightboxModal
         imageUrl={lightboxUrl}
-        caption="Floor defect photo"
+        caption="Karigar defect photo"
         onClose={() => setLightboxUrl(null)}
       />
     </div>
