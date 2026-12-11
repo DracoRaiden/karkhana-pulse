@@ -448,12 +448,16 @@ class CashAdvanceResponse(CamelModel):
 
 
 class DailyChatParseRequest(CamelModel):
-    text: str
+    text: str | None = None
+    audio_s3_key: str | None = None
+    language: Literal["auto", "en", "roman_urdu"] = "auto"
 
 
 class DailyChatParseResponse(CamelModel):
     intent: Literal["PROPOSAL", "QA_ANSWER"]
+    transcript: str | None = None
     reply_text: str
+    spoken_text: str | None = None
     proposal: DailyChatProposal | None = None
     whatsapp_actions: list[WhatsAppActionPayload] = Field(default_factory=list)
     metrics: dict[str, Any] = Field(default_factory=dict)

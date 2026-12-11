@@ -192,22 +192,91 @@ def _build_daily_summary_whatsapp(snapshot: WorkshopStateSnapshot, metrics: dict
     )
 
 
-def _try_qa_answer(text: str, snapshot: WorkshopStateSnapshot) -> DailyChatParseResponse | None:
+ROMAN_URDU_MARKERS = (
+    "aaj",
+    "kitna",
+    "kitne",
+    "munafa",
+    "udhaar",
+    "udhar",
+    "peshgi",
+    "diya",
+    "diye",
+    "batao",
+    "baqi",
+    "kis",
+    "tankhwah",
+    "bijli",
+    "maal",
+    "becha",
+    "jama",
+    "paisa",
+    "paise",
+    "rupay",
+    "karigar",
+    "hisab",
+    "mera",
+    "meri",
+    "hai",
+    "hain",
+)
+
+
+def _is_roman_urdu(text: str, language: str) -> bool:
+    if language == "roman_urdu":
+        return True
+    if language == "en":
+        return False
+    tokens = set(re.findall(r"[a-z]+", text.lower()))
+    return len(tokens & set(ROMAN_URDU_MARKERS)) >= 1
+
+
+def _to_spoken(text: str) -> str:
+    cleaned = re.sub(r"[•*#`]", "", text)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned
+
+
+def _try_qa_answer(
+    text: str,
+    snapshot: WorkshopStateSnapshot,
+    roman_urdu: bool = False,
+) -> DailyChatParseResponse | None:
     lower = text.lower().strip()
 
     # 1. True Net Profit Q&A
-    if any(k in lower for k in ("profit", "munafa", "p&l", "pnl", "net income", "kamai")):
+    if any(k in lower for k in ("profit", "munafa", "p&l", "pnl", "net income", "kamai", "hisab")):
         m = _compute_profit_metrics(snapshot)
-        reply = (
-            f"Today's True Net Profit is PKR {m['trueNetProfitPkr']:,}:\n"
-            f"• Sales Logged Today: PKR {m['salesPkr']:,}\n"
-            f"• Operating Expenses: -PKR {m['expensesPkr']:,}\n"
-            f"• Accrued Worker Wages: -PKR {m['laborAccruedPkr']:,} (Advances paid: PKR {m['advancesPkr']:,})\n"
-            f"• Unpaid Client Receivables: PKR {m['receivablesPkr']:,} | Penalties Saved: PKR {snapshot.pkr_saved_today:,}"
-        )
+        if roman_urdu:
+            reply = (
+                f"Aaj ka asli net munafa PKR {m['trueNetProfitPkr']:,} hai:\n"
+                f"• Aaj ki Sales: PKR {m['salesPkr']:,}\n"
+                f"• Rozana Kharchay: -PKR {m['expensesPkr']:,}\n"
+                f"• Karigar Mazdoori: -PKR {m['laborAccruedPkr']:,} (Peshgi: PKR {m['advancesPkr']:,})\n"
+                f"• Client Udhaar Baqi: PKR {m['receivablesPkr']:,} | Penalty Bachaai: PKR {snapshot.pkr_saved_today:,}"
+            )
+            spoken = (
+                f"Aaj ka asli net munafa {m['trueNetProfitPkr']} rupay hai. "
+                f"Total sales {m['salesPkr']} rupay, kharchay {m['expensesPkr']} rupay, "
+                f"aur karigar mazdoori {m['laborAccruedPkr']} rupay hai."
+            )
+        else:
+            reply = (
+                f"Today's True Net Profit is PKR {m['trueNetProfitPkr']:,}:\n"
+                f"• Sales Logged Today: PKR {m['salesPkr']:,}\n"
+                f"• Operating Expenses: -PKR {m['expensesPkr']:,}\n"
+                f"• Accrued Worker Wages: -PKR {m['laborAccruedPkr']:,} (Advances paid: PKR {m['advancesPkr']:,})\n"
+                f"• Unpaid Client Receivables: PKR {m['receivablesPkr']:,} | Penalties Saved: PKR {snapshot.pkr_saved_today:,}"
+            )
+            spoken = (
+                f"Today's true net profit is {m['trueNetProfitPkr']} rupees. "
+                f"Sales are {m['salesPkr']} rupees, expenses are {m['expensesPkr']} rupees, "
+                f"and accrued worker wages are {m['laborAccruedPkr']} rupees."
+            )
         return DailyChatParseResponse(
             intent="QA_ANSWER",
             reply_text=reply,
+            spoken_text=spoken,
             whatsapp_actions=[_build_daily_summary_whatsapp(snapshot, m)],
             metrics=m,
         )
@@ -215,17 +284,23 @@ def _try_qa_answer(text: str, snapshot: WorkshopStateSnapshot) -> DailyChatParse
     # 2. Who Owes Me the Most? (Unpaid Client Balances)
     if any(
         k in lower
-        for k in ("owe", "owes", "udhaar", "receivable", "unpaid", "baqi", "kis ne dene", "who owes")
-    ) and not any(k in lower for k in ("sold", "gave", "diya", "received", "paid")):
+        for k in ("owe", "owes", "udhaar", "udhar", "receivable", "unpaid", "baqi", "kis ne dene", "who owes")
+    ) and not any(k in lower for k in ("sold", "gave", "diya", "received", "paid", "becha")):
         ranked = sorted(
             [c for c in snapshot.client_receivables if c.balance_due_pkr > 0],
             key=lambda c: c.balance_due_pkr,
             reverse=True,
         )
         if not ranked:
+            reply = (
+                "Sab clients ka hisab clear hai — abhi koi udhaar baqi nahi hai!"
+                if roman_urdu
+                else "All client accounts are settled — PKR 0 unpaid receivables right now!"
+            )
             return DailyChatParseResponse(
                 intent="QA_ANSWER",
-                reply_text="All client accounts are settled — PKR 0 unpaid receivables right now!",
+                reply_text=reply,
+                spoken_text=reply,
                 whatsapp_actions=[],
                 metrics={"totalReceivablesPkr": 0},
             )
@@ -236,20 +311,35 @@ def _try_qa_answer(text: str, snapshot: WorkshopStateSnapshot) -> DailyChatParse
             + (f" ({c.last_order_code})" if c.last_order_code else "")
             for i, c in enumerate(ranked[:5], start=1)
         ]
-        reply = (
-            f"{top.client_name} owes you the most (PKR {top.balance_due_pkr:,}). "
-            f"Total unpaid client balances: PKR {total_due:,}.\n" + "\n".join(lines)
-        )
+        if roman_urdu:
+            reply = (
+                f"Sab se zyada udhaar {top.client_name} ke zimme hai (PKR {top.balance_due_pkr:,}). "
+                f"Total baqi udhaar: PKR {total_due:,}.\n" + "\n".join(lines)
+            )
+            spoken = (
+                f"Sab se zyada udhaar {top.client_name} ke zimme {top.balance_due_pkr} rupay hai. "
+                f"Total baqi udhaar {total_due} rupay hai. Aap neechay button daba kar WhatsApp reminder bhej sakte hain."
+            )
+        else:
+            reply = (
+                f"{top.client_name} owes you the most (PKR {top.balance_due_pkr:,}). "
+                f"Total unpaid client balances: PKR {total_due:,}.\n" + "\n".join(lines)
+            )
+            spoken = (
+                f"{top.client_name} owes you the most at {top.balance_due_pkr} rupees. "
+                f"Total unpaid receivables are {total_due} rupees. You can tap below to send a WhatsApp payment reminder."
+            )
         actions = [_build_reminder_whatsapp(c) for c in ranked[:3]]
         return DailyChatParseResponse(
             intent="QA_ANSWER",
             reply_text=reply,
+            spoken_text=spoken,
             whatsapp_actions=actions,
             metrics={"topDebtor": top.client_name, "topBalancePkr": top.balance_due_pkr, "totalReceivablesPkr": total_due},
         )
 
     # 3. Worker Payroll / Pay Slips Q&A
-    if any(k in lower for k in ("payroll", "pay slip", "payslip", "salary", "tankhwah", "wages", "owe workers")):
+    if any(k in lower for k in ("payroll", "pay slip", "payslip", "salary", "tankhwah", "wages", "owe workers", "mazdoori")):
         ranked_w = sorted(
             snapshot.workers,
             key=lambda w: max(0, w.accrued_wage_pkr - w.cash_advances_pkr),
@@ -260,22 +350,34 @@ def _try_qa_answer(text: str, snapshot: WorkshopStateSnapshot) -> DailyChatParse
             f"• {w.name} ({w.worker_id}): Gross PKR {w.accrued_wage_pkr:,} − Adv PKR {w.cash_advances_pkr:,} = Net PKR {max(0, w.accrued_wage_pkr - w.cash_advances_pkr - w.pending_rework_hold_pkr):,}"
             for w in ranked_w[:4]
         ]
-        reply = f"Total net worker payroll payable today: PKR {total_net:,}.\n" + "\n".join(lines)
+        if roman_urdu:
+            reply = f"Aaj karigaron ki total net mazdoori PKR {total_net:,} banti hai:\n" + "\n".join(lines)
+            spoken = f"Aaj sab karigaron ki total net mazdoori {total_net} rupay banti hai. Aap neechay se WhatsApp pay slip bhej sakte hain."
+        else:
+            reply = f"Total net worker payroll payable today: PKR {total_net:,}.\n" + "\n".join(lines)
+            spoken = f"Total net worker payroll payable today is {total_net} rupees. Tap below to send WhatsApp pay slips."
         actions = [_build_payslip_whatsapp(w) for w in ranked_w[:3]]
         return DailyChatParseResponse(
             intent="QA_ANSWER",
             reply_text=reply,
+            spoken_text=spoken,
             whatsapp_actions=actions,
             metrics={"totalNetPayrollPkr": total_net},
         )
 
     # 4. At-Risk Orders Q&A
-    if any(k in lower for k in ("at risk", "delayed", "penalty", "urgent order", "which order")):
+    if any(k in lower for k in ("at risk", "delayed", "penalty", "urgent order", "which order", "late")):
         risky = [o for o in snapshot.orders if o.status in ("AT_RISK", "DELAYED")]
         if not risky:
+            reply = (
+                "Sab orders waqt par chal rahe hain, koi penalty risk nahi hai."
+                if roman_urdu
+                else "All active orders are ON TRACK with PKR 0 penalty exposure right now."
+            )
             return DailyChatParseResponse(
                 intent="QA_ANSWER",
-                reply_text="All active orders are ON TRACK with PKR 0 penalty exposure right now.",
+                reply_text=reply,
+                spoken_text=reply,
                 whatsapp_actions=[],
                 metrics={"riskyOrders": 0},
             )
@@ -283,10 +385,15 @@ def _try_qa_answer(text: str, snapshot: WorkshopStateSnapshot) -> DailyChatParse
             f"• {o.order_code} ({o.client_name}): {o.completed_qty}/{o.total_qty} pcs — PKR {o.late_penalty_pkr:,} penalty at risk"
             for o in risky
         ]
-        reply = f"{len(risky)} order(s) need attention (PKR {snapshot.pkr_at_risk:,} at risk):\n" + "\n".join(lines)
+        reply = (
+            f"{len(risky)} order(s) risk par hain (PKR {snapshot.pkr_at_risk:,} penalty risk):\n" + "\n".join(lines)
+            if roman_urdu
+            else f"{len(risky)} order(s) need attention (PKR {snapshot.pkr_at_risk:,} at risk):\n" + "\n".join(lines)
+        )
         return DailyChatParseResponse(
             intent="QA_ANSWER",
             reply_text=reply,
+            spoken_text=_to_spoken(reply),
             whatsapp_actions=[],
             metrics={"riskyOrders": len(risky), "pkrAtRisk": snapshot.pkr_at_risk},
         )
@@ -328,15 +435,20 @@ def parse_daily_chat_message(
     snapshot: WorkshopStateSnapshot,
     app_settings: Settings | None = None,
     bedrock_client: BedrockClient | None = None,
+    language: str = "auto",
+    transcript: str | None = None,
 ) -> DailyChatParseResponse:
-    """Parse an owner chat message into either a live Q&A answer or a Confirm/Edit/Cancel proposal."""
+    """Parse an owner chat/voice message into a live Q&A answer or Confirm/Edit/Cancel proposal."""
     clean = text.strip()
     if not clean:
-        raise ValueError("Please type a message or question.")
+        raise ValueError("Please type or speak a message or question.")
+
+    roman_urdu = _is_roman_urdu(clean, language)
 
     # 1. Check Business Q&A first
-    qa = _try_qa_answer(clean, snapshot)
+    qa = _try_qa_answer(clean, snapshot, roman_urdu=roman_urdu)
     if qa is not None:
+        qa.transcript = transcript
         return qa
 
     cfg = app_settings or default_settings
@@ -405,15 +517,26 @@ def parse_daily_chat_message(
                 item_summary = str(llm_data["itemSummary"]).strip()
 
     if amount is None or amount <= 0:
-        return DailyChatParseResponse(
-            intent="QA_ANSWER",
-            reply_text=(
-                "I didn't catch an amount in PKR. Try something like:\n"
+        help_reply = (
+            "Mujhe PKR mein raqam samajh nahi aayi. Aise bolein ya likhein:\n"
+            '• "Al-Rehman Exports ko 48,000 ka udhaar maal diya"\n'
+            '• "Generator diesel ke 3,500 diye"\n'
+            '• "Bilal ko 1,500 peshgi di"\n'
+            '• "Aaj ka net munafa kitna hai?" ya "Sab se zyada udhaar kis ke zimme hai?"'
+            if roman_urdu
+            else (
+                "I didn't catch an amount in PKR. Try saying or typing:\n"
                 '• "Sold 40 polo shirts to Al-Rehman Exports on credit for 48,000"\n'
                 '• "Paid 3,500 for generator diesel"\n'
                 '• "Gave Bilal 1,500 advance"\n'
                 '• "What is my true net profit today?" or "Who owes me the most?"'
-            ),
+            )
+        )
+        return DailyChatParseResponse(
+            intent="QA_ANSWER",
+            transcript=transcript,
+            reply_text=help_reply,
+            spoken_text=_to_spoken(help_reply),
             whatsapp_actions=[],
             metrics={},
         )
@@ -447,12 +570,30 @@ def parse_daily_chat_message(
         summary_text=f"{label_map[entry_type]} · {party_name} · PKR {amount:,}",
         impact_preview=impact_map[entry_type],
     )
-    return DailyChatParseResponse(
-        intent="PROPOSAL",
-        reply_text=(
+    if roman_urdu:
+        reply_text = (
+            f"{label_map[entry_type]} — PKR {amount:,} ({party_name}) record karne ke liye tayyar hai. "
+            "Confirm, Edit ya Cancel dabayein — aap ke confirm karne se pehle khata update nahi hoga."
+        )
+        spoken_text = (
+            f"{party_name} ke liye {amount} rupay ki {label_map[entry_type]} entry tayyar hai. "
+            "Baraye meherbani screen par Confirm, Edit ya Cancel dabayein."
+        )
+    else:
+        reply_text = (
             f"Ready to record {label_map[entry_type]} of PKR {amount:,} ({party_name}). "
             "Review below and tap Confirm, Edit, or Cancel — nothing is saved until you confirm."
-        ),
+        )
+        spoken_text = (
+            f"Ready to record {label_map[entry_type]} of {amount} rupees for {party_name}. "
+            "Please tap Confirm, Edit, or Cancel on screen."
+        )
+
+    return DailyChatParseResponse(
+        intent="PROPOSAL",
+        transcript=transcript,
+        reply_text=reply_text,
+        spoken_text=spoken_text,
         proposal=proposal,
         whatsapp_actions=[],
         metrics={},

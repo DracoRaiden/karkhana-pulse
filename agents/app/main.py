@@ -647,12 +647,34 @@ def create_app(
     )
     async def daily_chat_parse(req: DailyChatParseRequest) -> DailyChatParseResponse:
         snapshot = repo.get_snapshot()
+        transcript: str | None = None
+        effective_text = (req.text or "").strip()
+
+        if req.audio_s3_key:
+            try:
+                transcript = stt.transcribe(req.audio_s3_key)
+                if transcript and not effective_text:
+                    effective_text = transcript
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Voice transcription failed: {exc}",
+                ) from exc
+
+        if not effective_text:
+            raise HTTPException(
+                status_code=422,
+                detail="Please type or record a voice message in English or Roman Urdu.",
+            )
+
         try:
             return parse_daily_chat_message(
-                text=req.text,
+                text=effective_text,
                 snapshot=snapshot,
                 app_settings=cfg,
                 bedrock_client=bedrock,
+                language=req.language,
+                transcript=transcript,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

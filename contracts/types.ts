@@ -391,12 +391,16 @@ export interface CashAdvanceResponse {
 }
 
 export interface DailyChatParseRequest {
-  text: string;
+  text?: string | null;
+  audioS3Key?: string | null;
+  language?: "auto" | "en" | "roman_urdu";
 }
 
 export interface DailyChatParseResponse {
   intent: "PROPOSAL" | "QA_ANSWER";
+  transcript?: string | null;
   replyText: string;
+  spokenText?: string | null;
   proposal?: DailyChatProposal | null;
   whatsappActions: WhatsAppActionPayload[];
   metrics: Record<string, unknown>;
