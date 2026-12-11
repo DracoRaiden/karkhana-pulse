@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   AlertOctagon,
   ArrowRight,
@@ -31,6 +32,7 @@ export function FloorEventBubble({
   isRecentLocal = false,
   onImageClick,
 }: FloorEventBubbleProps) {
+  const prefersReducedMotion = useReducedMotion();
   const previewUrl = resolveMediaUrl(event.defectAssessment?.imagePreviewUrl);
   const defect = event.defectAssessment;
   const hasDefect = Boolean(
@@ -120,8 +122,25 @@ export function FloorEventBubble({
   const visibleChips = chips.slice(0, 3);
 
   return (
-    <div
-      className={`animate-fade-up flex flex-col ${
+    <motion.div
+      layout
+      initial={
+        prefersReducedMotion
+          ? { opacity: 0 }
+          : {
+              opacity: 0,
+              y: 14,
+              scale: 0.96,
+              x: isRecentLocal ? 10 : -10,
+            }
+      }
+      animate={{ opacity: 1, y: 0, scale: 1, x: 0 }}
+      transition={{
+        type: "spring",
+        stiffness: 380,
+        damping: 28,
+      }}
+      className={`flex flex-col ${
         isRecentLocal ? "items-end" : "items-start"
       }`}
     >
@@ -185,21 +204,33 @@ export function FloorEventBubble({
         {/* Max 3 Legible 14px AI Confirmation Chips */}
         {visibleChips.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E2DFD7]/80 pt-3">
-            {visibleChips.map((chip) => {
+            {visibleChips.map((chip, idx) => {
               const Icon = chip.icon;
               return (
-                <span
+                <motion.span
                   key={chip.key}
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.88, y: 4 }
+                  }
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{
+                    type: "spring",
+                    stiffness: 420,
+                    damping: 26,
+                    delay: 0.08 + idx * 0.05,
+                  }}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-sm ${chip.className}`}
                 >
                   {Icon && <Icon className="h-4 w-4 shrink-0" />}
                   <span>{chip.label}</span>
-                </span>
+                </motion.span>
               );
             })}
           </div>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 }

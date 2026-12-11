@@ -1,10 +1,11 @@
 "use client";
 
 import React from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, ArrowRight, Clock } from "lucide-react";
 import type { Order, OrderStatus } from "@/types/contracts";
 import { formatHoursRemaining } from "@/lib/format";
+import { useFinePointer } from "@/components/motion/useFinePointer";
 
 const STATUS_META: Record<
   OrderStatus,
@@ -43,6 +44,8 @@ export function OrderCard({
   isRecentlyUpdated,
   onSelect,
 }: OrderCardProps) {
+  const prefersReducedMotion = useReducedMotion();
+  const isFinePointer = useFinePointer();
   const statusStyle = STATUS_META[order.status];
   const progressPct =
     order.totalQty > 0
@@ -50,13 +53,28 @@ export function OrderCard({
       : 0;
   const isCutoffBreached = order.status === "DELAYED";
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onSelect(order);
+    }
+  };
+
   return (
-    <motion.button
+    <motion.article
       layout
-      type="button"
+      role="button"
+      tabIndex={0}
       onClick={() => onSelect(order)}
-      transition={{ duration: 0.22 }}
-      className={`group block w-full rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(17,24,39,0.05)] transition-all hover:border-[#065F46]/50 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#065F46] cursor-pointer sm:p-5 ${
+      onKeyDown={handleKeyDown}
+      whileHover={
+        isFinePointer && !prefersReducedMotion
+          ? { y: -3, transition: { type: "spring", stiffness: 360, damping: 24 } }
+          : undefined
+      }
+      whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+      className={`group block w-full rounded-2xl border bg-white p-4 text-left shadow-[0_1px_3px_rgba(17,24,39,0.05)] transition-[border-color,box-shadow] hover:border-[#065F46]/55 hover:shadow-[0_10px_24px_-10px_rgba(6,95,70,0.16),0_3px_8px_-3px_rgba(17,24,39,0.06)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#065F46] cursor-pointer sm:p-5 ${
         isRecentlyUpdated
           ? "animate-live-ring border-[#065F46]"
           : order.status === "DELAYED"
@@ -102,9 +120,11 @@ export function OrderCard({
         </div>
 
         <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#EFECE4]">
-          <div
-            className={`h-full rounded-full transition-all duration-500 ${statusStyle.barClass}`}
-            style={{ width: `${progressPct}%` }}
+          <motion.div
+            initial={false}
+            animate={{ width: `${progressPct}%` }}
+            transition={{ type: "spring", stiffness: 160, damping: 24 }}
+            className={`h-full rounded-full ${statusStyle.barClass}`}
           />
         </div>
       </div>
@@ -124,11 +144,11 @@ export function OrderCard({
           </span>
         </span>
 
-        <span className="inline-flex items-center gap-1 font-semibold text-[#065F46] transition-transform group-hover:translate-x-0.5">
+        <span className="inline-flex items-center gap-1 font-semibold text-[#065F46] transition-transform duration-200 group-hover:translate-x-1">
           <span>View details</span>
           <ArrowRight className="h-4 w-4" />
         </span>
       </div>
-    </motion.button>
+    </motion.article>
   );
 }

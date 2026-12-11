@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import { AppShell } from "@/components/shared/AppShell";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -56,7 +57,9 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${fraunces.variable} ${jetBrainsMono.variable} scroll-smooth`}
     >
       <body className="min-h-[100dvh] bg-[#F7F6F2] font-sans text-base text-[#111827] antialiased">
-        <AppShell>{children}</AppShell>
+        <MotionProvider>
+          <AppShell>{children}</AppShell>
+        </MotionProvider>
       </body>
     </html>
   );

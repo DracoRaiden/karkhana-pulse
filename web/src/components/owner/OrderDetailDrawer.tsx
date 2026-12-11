@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
   CalendarClock,
@@ -66,6 +67,7 @@ export function OrderDetailDrawer({
   referenceIso,
   onClose,
 }: OrderDetailDrawerProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -77,38 +79,52 @@ export function OrderDetailDrawer({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [order, lightboxUrl, onClose]);
 
-  if (!order) return null;
-
-  const statusMeta = STATUS_META[order.status];
+  const statusMeta = order ? STATUS_META[order.status] : STATUS_META.ON_TRACK;
   const progressPct =
-    order.totalQty > 0
+    order && order.totalQty > 0
       ? Math.min(100, Math.round((order.completedQty / order.totalQty) * 100))
       : 0;
 
-  const assignedWorkers = order.assignedWorkerIds
-    .map((id) => workers.find((w) => w.workerId === id))
-    .filter((w): w is Worker => Boolean(w));
+  const assignedWorkers = order
+    ? order.assignedWorkerIds
+        .map((id) => workers.find((w) => w.workerId === id))
+        .filter((w): w is Worker => Boolean(w))
+    : [];
 
-  const relatedEvents = floorEvents
-    .filter(
-      (evt) =>
-        evt.orderCode &&
-        evt.orderCode.toUpperCase() === order.orderCode.toUpperCase(),
-    )
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const relatedEvents = order
+    ? floorEvents
+        .filter(
+          (evt) =>
+            evt.orderCode &&
+            evt.orderCode.toUpperCase() === order.orderCode.toUpperCase(),
+        )
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    : [];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#111827]/45 backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="order-detail-title"
-      onClick={onClose}
-    >
-      <aside
-        className="animate-drawer-in flex h-full w-full max-w-[500px] flex-col border-l border-[#E2DFD7] bg-[#F7F6F2] shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AnimatePresence>
+      {order && (
+        <motion.div
+          key="order-detail-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-50 flex justify-end bg-[#111827]/45 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="order-detail-title"
+          onClick={onClose}
+        >
+          <motion.aside
+            key={order.orderCode}
+            initial={prefersReducedMotion ? { opacity: 0 } : { x: "100%" }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { x: "100%" }}
+            transition={{ type: "spring", stiffness: 360, damping: 34 }}
+            className="flex h-full w-full max-w-[500px] flex-col border-l border-[#E2DFD7] bg-[#F7F6F2] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
         {/* Header */}
         <div className="shrink-0 border-b border-[#E2DFD7] bg-white px-6 py-5">
           <div className="flex items-start justify-between gap-3">
@@ -347,13 +363,15 @@ export function OrderDetailDrawer({
             Done
           </button>
         </div>
-      </aside>
+          </motion.aside>
 
-      <ImageLightboxModal
-        imageUrl={lightboxUrl}
-        caption={`Floor defect photo · ${order.orderCode}`}
-        onClose={() => setLightboxUrl(null)}
-      />
-    </div>
+          <ImageLightboxModal
+            imageUrl={lightboxUrl}
+            caption={`Floor defect photo · ${order.orderCode}`}
+            onClose={() => setLightboxUrl(null)}
+          />
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

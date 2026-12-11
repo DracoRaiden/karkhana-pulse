@@ -37,6 +37,10 @@ import {
   GuidedMissionBar,
   type MissionStep,
 } from "@/components/owner/GuidedMissionBar";
+import {
+  AnimatedSegmentedControl,
+  type SegmentedOption,
+} from "@/components/motion/AnimatedSegmentedControl";
 
 type OwnerTab = "twin" | "wages-stock" | "bootstrap";
 
@@ -288,6 +292,39 @@ export function OwnerControlClient() {
     }
   };
 
+  const ownerTabOptions = useMemo<SegmentedOption<OwnerTab>[]>(
+    () => [
+      {
+        value: "twin",
+        label: "Production Twin",
+        icon: <Kanban className="h-4 w-4" />,
+      },
+      {
+        value: "wages-stock",
+        label: "Wages & Stock",
+        icon: <Wallet className="h-4 w-4" />,
+        badge:
+          lowStockCount > 0 ? (
+            <span
+              className={`rounded-full px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                activeTab === "wages-stock"
+                  ? "bg-white/20 text-white"
+                  : "bg-[#FEF3C7] text-[#B45309]"
+              }`}
+            >
+              {lowStockCount} low
+            </span>
+          ) : undefined,
+      },
+      {
+        value: "bootstrap",
+        label: "Day-0 Bootstrap",
+        icon: <UploadCloud className="h-4 w-4" />,
+      },
+    ],
+    [lowStockCount, activeTab],
+  );
+
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 lg:pt-8">
       {/* Calm Owner Header */}
@@ -356,69 +393,17 @@ export function OwnerControlClient() {
         onDismiss={() => setMissionBarVisible(false)}
       />
 
-      {/* Clean Module Tab Bar */}
+      {/* Clean Module Tab Bar with Spring-Gliding Active Pill */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label="Owner control modules"
-          className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-2xl border border-[#E2DFD7] bg-white p-1.5"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "twin"}
-            onClick={() => setActiveTab("twin")}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all cursor-pointer sm:text-base ${
-              activeTab === "twin"
-                ? "bg-[#065F46] text-white shadow-xs"
-                : "text-[#374151] hover:bg-[#F7F6F2] hover:text-[#111827]"
-            }`}
-          >
-            <Kanban className="h-4 w-4" />
-            <span>Production Twin</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "wages-stock"}
-            onClick={() => setActiveTab("wages-stock")}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all cursor-pointer sm:text-base ${
-              activeTab === "wages-stock"
-                ? "bg-[#065F46] text-white shadow-xs"
-                : "text-[#374151] hover:bg-[#F7F6F2] hover:text-[#111827]"
-            }`}
-          >
-            <Wallet className="h-4 w-4" />
-            <span>Wages &amp; Stock</span>
-            {lowStockCount > 0 && (
-              <span
-                className={`rounded-full px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
-                  activeTab === "wages-stock"
-                    ? "bg-white/20 text-white"
-                    : "bg-[#FEF3C7] text-[#B45309]"
-                }`}
-              >
-                {lowStockCount} low
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "bootstrap"}
-            onClick={() => setActiveTab("bootstrap")}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all cursor-pointer sm:text-base ${
-              activeTab === "bootstrap"
-                ? "bg-[#065F46] text-white shadow-xs"
-                : "text-[#374151] hover:bg-[#F7F6F2] hover:text-[#111827]"
-            }`}
-          >
-            <UploadCloud className="h-4 w-4" />
-            <span>Day-0 Bootstrap</span>
-          </button>
-        </div>
+        <AnimatedSegmentedControl
+          options={ownerTabOptions}
+          value={activeTab}
+          onChange={setActiveTab}
+          layoutId="owner-module-tab-pill"
+          ariaLabel="Owner control modules"
+          className="max-w-full gap-1.5 rounded-2xl border border-[#E2DFD7] bg-white p-1.5"
+          buttonClassName="min-h-11 rounded-xl px-4 text-sm font-semibold sm:text-base"
+        />
 
         <p className="hidden text-sm font-medium text-[#4B5563] md:block">
           Click any order card to inspect karigars, penalties &amp; floor events

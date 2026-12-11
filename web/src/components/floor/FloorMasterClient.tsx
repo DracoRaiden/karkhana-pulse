@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
   ArrowRight,
@@ -102,7 +103,10 @@ function resolveAudioUploadMeta(rawMimeType: string | undefined): {
   return { extension: "webm", contentType: "audio/webm" };
 }
 
+const RECORDING_EQ_PEAKS = [0.45, 0.95, 0.65, 1, 0.72, 0.9, 0.5];
+
 export function FloorMasterClient() {
+  const prefersReducedMotion = useReducedMotion();
   const { state, applySnapshot, pushToast } = useWorkshopSync();
 
   const [showContextBanner, setShowContextBanner] = useState<boolean>(true);
@@ -574,7 +578,7 @@ export function FloorMasterClient() {
         : null;
 
   return (
-    <div className="flex min-h-[calc(100dvh-100px)] w-full flex-col items-center overflow-x-hidden md:justify-center md:px-4 md:py-6">
+    <div className="flex min-h-[calc(100dvh-100px)] w-full flex-col items-center overflow-x-clip md:justify-center md:px-4 md:py-6">
       {/* Mobile full-bleed / Desktop crisp phone frame */}
       <div className="flex h-[calc(100dvh-100px)] w-full max-w-full flex-col overflow-hidden bg-white md:h-[min(820px,calc(100dvh-124px))] md:max-w-[500px] md:rounded-3xl md:border md:border-[#E2DFD7] md:shadow-xl md:shadow-[#111827]/8">
         {/* Friendly Dismissible Context Banner */}
@@ -637,7 +641,7 @@ export function FloorMasterClient() {
             </label>
           </div>
 
-          {/* Generous Station Picker Pills */}
+          {/* Generous Station Picker Pills with Sliding Active Pill */}
           <div
             role="radiogroup"
             aria-label="Production station"
@@ -652,13 +656,20 @@ export function FloorMasterClient() {
                   role="radio"
                   aria-checked={active}
                   onClick={() => setStation(st.id)}
-                  className={`min-h-11 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                  className={`relative min-h-11 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
                     active
-                      ? "bg-[#065F46] text-white shadow-xs"
+                      ? "text-white"
                       : "border border-[#E2DFD7] bg-[#F7F6F2] text-[#374151] hover:bg-[#EFECE4] hover:text-[#111827]"
                   }`}
                 >
-                  {st.label}
+                  {active && (
+                    <motion.span
+                      layoutId="floor-station-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-xl bg-[#065F46] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">{st.label}</span>
                 </button>
               );
             })}
@@ -748,17 +759,64 @@ export function FloorMasterClient() {
             </div>
           )}
 
-          {isRecording && (
-            <div className="mb-2.5 flex items-center justify-between rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3.5 py-2.5">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#BE123C]">
-                <span className="animate-rec-pulse h-3 w-3 rounded-full bg-[#BE123C]" />
-                <span>Recording Roman Urdu voice note…</span>
-              </div>
-              <span className="font-mono text-sm font-bold text-[#BE123C] tabular-nums">
-                {formatTimer(recordingSec)}
-              </span>
-            </div>
-          )}
+          <AnimatePresence>
+            {isRecording && (
+              <motion.div
+                key="recording-eq-bar"
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.98 }}
+                transition={{ duration: 0.2 }}
+                className="mb-2.5 flex items-center justify-between gap-3 rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3.5 py-2.5"
+              >
+                <div className="flex min-w-0 items-center gap-2.5 text-sm font-bold text-[#BE123C]">
+                  <span className="animate-rec-pulse h-3 w-3 shrink-0 rounded-full bg-[#BE123C]" />
+                  <span className="truncate">Recording Roman Urdu…</span>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-3">
+                  {/* Live bouncing equalizer bars while MediaRecorder is active */}
+                  <div
+                    aria-hidden="true"
+                    className="flex h-5 items-end gap-[3px]"
+                  >
+                    {RECORDING_EQ_PEAKS.map((peak, idx) => (
+                      <motion.span
+                        key={idx}
+                        className="h-full w-[3px] origin-bottom rounded-full bg-[#BE123C]"
+                        animate={
+                          prefersReducedMotion
+                            ? { scaleY: peak * 0.7 }
+                            : {
+                                scaleY: [
+                                  Math.max(0.22, peak * 0.3),
+                                  peak,
+                                  Math.max(0.25, peak * 0.4),
+                                ],
+                              }
+                        }
+                        transition={
+                          prefersReducedMotion
+                            ? { duration: 0.2 }
+                            : {
+                                duration: 0.5 + idx * 0.055,
+                                repeat: Infinity,
+                                repeatType: "mirror",
+                                ease: "easeInOut",
+                                delay: idx * 0.06,
+                              }
+                        }
+                      />
+                    ))}
+                  </div>
+
+                  <span className="font-mono text-sm font-bold text-[#BE123C] tabular-nums">
+                    {formatTimer(recordingSec)}
+                  </span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {(imagePreviewLocalUrl || audioS3Key) && (
             <div className="mb-2.5 flex flex-wrap items-center gap-2">

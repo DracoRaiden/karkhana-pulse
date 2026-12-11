@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Check,
   CheckCircle2,
@@ -28,6 +29,15 @@ import {
   resolveMediaUrl,
   truncateExecutionArn,
 } from "@/lib/format";
+import {
+  AnimatedSegmentedControl,
+  type SegmentedOption,
+} from "@/components/motion/AnimatedSegmentedControl";
+
+const DRAFT_LANG_OPTIONS: readonly SegmentedOption<"romanUrdu" | "en">[] = [
+  { value: "romanUrdu", label: "Roman Urdu" },
+  { value: "en", label: "English" },
+];
 
 const ACTION_TYPE_META: Record<
   ApprovalActionType,
@@ -77,6 +87,7 @@ export function ApprovalCardItem({
   onOpenAwsAudit,
   onImageClick,
 }: ApprovalCardItemProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [lang, setLang] = useState<"en" | "romanUrdu">("romanUrdu");
   const [isEditing, setIsEditing] = useState(false);
   const [editedText, setEditedText] = useState(card.draftMessageRomanUrdu);
@@ -268,38 +279,15 @@ export function ApprovalCardItem({
       {/* Bilingual Draft Viewer & Inline Editor */}
       <div className="mt-4 rounded-xl border border-[#E2DFD7] bg-[#F7F6F2] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div
-            role="tablist"
-            aria-label="Draft language"
-            className="inline-flex rounded-xl border border-[#E2DFD7] bg-white p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={lang === "romanUrdu"}
-              onClick={() => handleSwitchLang("romanUrdu")}
-              className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors cursor-pointer ${
-                lang === "romanUrdu"
-                  ? "bg-[#065F46] text-white"
-                  : "text-[#374151] hover:text-[#111827]"
-              }`}
-            >
-              Roman Urdu
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={lang === "en"}
-              onClick={() => handleSwitchLang("en")}
-              className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors cursor-pointer ${
-                lang === "en"
-                  ? "bg-[#065F46] text-white"
-                  : "text-[#374151] hover:text-[#111827]"
-              }`}
-            >
-              English
-            </button>
-          </div>
+          <AnimatedSegmentedControl
+            options={DRAFT_LANG_OPTIONS}
+            value={lang}
+            onChange={handleSwitchLang}
+            layoutId={`approval-lang-pill-${card.approvalId}`}
+            ariaLabel="Draft language"
+            className="rounded-xl border border-[#E2DFD7] bg-white p-1"
+            buttonClassName="min-h-9 rounded-lg px-3 py-1 text-sm font-semibold"
+          />
 
           {isPending && (
             <button
@@ -331,17 +319,27 @@ export function ApprovalCardItem({
             className="mt-3 w-full resize-none rounded-xl border border-[#065F46] bg-white p-3 text-base leading-relaxed text-[#111827] focus:outline-none"
           />
         ) : (
-          <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-[#111827]">
-            {activeDraft}
-          </p>
+          <AnimatePresence mode="wait">
+            <motion.p
+              key={lang}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16 }}
+              className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-[#111827]"
+            >
+              {activeDraft}
+            </motion.p>
+          </AnimatePresence>
         )}
       </div>
 
       {/* Action Footer (Pending Cards Only) */}
       {isPending && (
         <div className="mt-4 flex items-center gap-2.5">
-          <button
+          <motion.button
             type="button"
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
             disabled={submittingDecision !== null}
             onClick={() => handleAction(isEditing ? "EDIT_APPROVE" : "APPROVE")}
             className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#065F46] px-4 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
@@ -353,10 +351,11 @@ export function ApprovalCardItem({
               <Check className="h-5 w-5" />
             )}
             <span>{isEditing ? "Save & Approve" : "Approve"}</span>
-          </button>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
             disabled={submittingDecision !== null}
             onClick={() => handleAction("REJECT")}
             className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[#E2DFD7] bg-white px-4 text-base font-semibold text-[#374151] transition-colors hover:border-[#CFCBC0] hover:bg-[#F7F6F2] hover:text-[#111827] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
@@ -367,7 +366,7 @@ export function ApprovalCardItem({
               <X className="h-4 w-4" />
             )}
             <span>Reject</span>
-          </button>
+          </motion.button>
         </div>
       )}
 

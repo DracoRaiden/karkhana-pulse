@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
   BellRing,
@@ -63,23 +63,26 @@ export function GuidedMissionBar({
   onResetDemo,
   onDismiss,
 }: GuidedMissionBarProps) {
-  if (!visible) return null;
-
+  const prefersReducedMotion = useReducedMotion();
   const isCompleted = step === 4;
   const protectedDelta = Math.max(0, pkrSavedToday - 12500);
 
   return (
-    <motion.section
-      initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-      aria-label="Guided 3-step demo walkthrough"
-      className={`mt-5 rounded-2xl border p-5 shadow-xs sm:p-6 ${
-        isCompleted
-          ? "border-[#A7F3D0] bg-[#ECFDF5]"
-          : "border-[#E2DFD7] bg-white"
-      }`}
-    >
+    <AnimatePresence>
+      {visible && (
+        <motion.section
+          key="guided-mission-bar"
+          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.99 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.99 }}
+          transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+          aria-label="Guided 3-step demo walkthrough"
+          className={`mt-5 rounded-2xl border p-5 shadow-xs sm:p-6 ${
+            isCompleted
+              ? "border-[#A7F3D0] bg-[#ECFDF5]"
+              : "border-[#E2DFD7] bg-white"
+          }`}
+        >
       {/* Top Progress Strip + Dismiss */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2DFD7]/80 pb-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -297,6 +300,8 @@ export function GuidedMissionBar({
           </div>
         </div>
       )}
-    </motion.section>
+        </motion.section>
+      )}
+    </AnimatePresence>
   );
 }

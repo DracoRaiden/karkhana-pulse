@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import type { Order, ProductionStage } from "@/types/contracts";
 import { OrderCard } from "@/components/owner/OrderCard";
 
@@ -148,15 +149,22 @@ export function KanbanBoard({
               key={st.id}
               type="button"
               onClick={() => setMobileStage(st.id)}
-              className={`relative inline-flex min-h-12 shrink-0 items-center gap-2 rounded-xl border px-4 text-[15px] font-semibold transition-all cursor-pointer ${
+              className={`relative inline-flex min-h-12 shrink-0 items-center gap-2 rounded-xl border px-4 text-[15px] font-semibold transition-colors cursor-pointer ${
                 active
-                  ? "border-[#065F46] bg-[#065F46] text-white shadow-xs"
+                  ? "border-[#065F46] text-white"
                   : "border-[#E2DFD7] bg-white text-[#374151] hover:bg-[#F7F6F2]"
               }`}
             >
-              <span>{st.shortLabel}</span>
+              {active && (
+                <motion.span
+                  layoutId="kanban-mobile-stage-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-[11px] bg-[#065F46] shadow-xs"
+                />
+              )}
+              <span className="relative z-10">{st.shortLabel}</span>
               <span
-                className={`rounded-full px-2 py-0.5 font-mono text-sm font-bold tabular-nums ${
+                className={`relative z-10 rounded-full px-2 py-0.5 font-mono text-sm font-bold tabular-nums ${
                   active
                     ? "bg-white/20 text-white"
                     : "bg-[#F7F6F2] text-[#111827]"
@@ -165,7 +173,7 @@ export function KanbanBoard({
                 {count}
               </span>
               {hasAlert && (
-                <span className="h-2.5 w-2.5 rounded-full bg-[#BE123C] ring-2 ring-white" />
+                <span className="relative z-10 h-2.5 w-2.5 rounded-full bg-[#BE123C] ring-2 ring-white" />
               )}
             </button>
           );
