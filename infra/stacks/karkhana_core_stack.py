@@ -25,9 +25,12 @@ from aws_cdk import (
     Duration,
     RemovalPolicy,
     Stack,
+    aws_amplify as amplify,
     aws_apigatewayv2 as apigwv2,
     aws_apigatewayv2_integrations as apigwv2_integrations,
     aws_dynamodb as dynamodb,
+    aws_events as events,
+    aws_events_targets as events_targets,
     aws_iam as iam,
     aws_lambda as _lambda,
     aws_lambda_event_sources as lambda_events,
@@ -58,6 +61,42 @@ def _build_multimodal_bundle_zip() -> Path:
             pkg_info = zipfile.ZipInfo(f"aws_ai/{py_file.name}", date_time=(2026, 1, 1, 0, 0, 0))
             pkg_info.compress_type = zipfile.ZIP_DEFLATED
             zf.writestr(pkg_info, py_file.read_bytes())
+    return out_zip
+
+
+def _build_backend_app_bundle_zip() -> Path:
+    """Package FastAPI + LangGraph backend (`entrypoint.py`, `agents/`, `contracts/`, `aws_ai/`) on Drive E:."""
+    LAYERS_DIR.mkdir(parents=True, exist_ok=True)
+    out_zip = LAYERS_DIR / "backend_app_bundle.zip"
+    skip_dirs = {"__pycache__", ".pytest_cache", ".local_uploads", "tests", "scripts"}
+
+    def _add_file(zf: zipfile.ZipFile, src: Path, arcname: str) -> None:
+        info = zipfile.ZipInfo(arcname, date_time=(2026, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        zf.writestr(info, src.read_bytes())
+
+    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        _add_file(zf, LAMBDAS_DIR / "backend_api" / "entrypoint.py", "entrypoint.py")
+
+        for py_file in sorted(AWS_AI_DIR.glob("*.py")):
+            _add_file(zf, py_file, f"aws_ai/{py_file.name}")
+
+        contracts_dir = REPO_ROOT / "contracts"
+        for f in sorted(contracts_dir.iterdir()):
+            if f.is_file() and f.name in {"__init__.py", "schemas.py", "seed_workshop.json"}:
+                _add_file(zf, f, f"contracts/{f.name}")
+
+        agents_dir = REPO_ROOT / "agents"
+        for f in sorted(agents_dir.rglob("*")):
+            if not f.is_file():
+                continue
+            rel = f.relative_to(agents_dir)
+            if any(part in skip_dirs for part in rel.parts):
+                continue
+            if f.suffix in {".pyc", ".pyo"} or f.name in {"Dockerfile", "requirements.txt"}:
+                continue
+            _add_file(zf, f, f"agents/{rel.as_posix()}")
+
     return out_zip
 
 
@@ -273,11 +312,7 @@ class KarkhanaCoreStack(Stack):
             "KarkhanaHttpApi",
             api_name=f"karkhana-pulse-http-{stage_env}",
             cors_preflight=apigwv2.CorsPreflightOptions(
-                allow_origins=[
-                    "http://localhost:3000",
-                    "http://127.0.0.1:3000",
-                    "https://*",
-                ],
+                allow_origins=["*"],
                 allow_methods=[
                     apigwv2.CorsHttpMethod.GET,
                     apigwv2.CorsHttpMethod.POST,
@@ -541,6 +576,201 @@ class KarkhanaCoreStack(Stack):
         self.approvals_table.grant_read_write_data(self.hitl_state_machine)
 
         # ---------------------------------------------------------------------
+        # 5B. Phase 4: Full FastAPI + LangGraph Backend API Lambda (`Mangum`)
+        # ---------------------------------------------------------------------
+        backend_deps_zip = LAYERS_DIR / "backend_deps_linux_x64.zip"
+        if not backend_deps_zip.exists():
+            from scripts.build_backend_layer import build_backend_deps_layer
+
+            backend_deps_zip = build_backend_deps_layer()
+
+        self.backend_deps_layer = _lambda.LayerVersion(
+            self,
+            "BackendDepsLayer",
+            layer_version_name=f"karkhana-backend-deps-{stage_env}",
+            code=_lambda.Code.from_asset(str(backend_deps_zip)),
+            compatible_runtimes=[_lambda.Runtime.PYTHON_3_12],
+            compatible_architectures=[_lambda.Architecture.X86_64],
+            description="Linux x86_64 cp312 FastAPI, Pydantic v2, LangGraph 1.x & Mangum layer",
+        )
+
+        backend_app_zip = _build_backend_app_bundle_zip()
+        self.backend_api_fn = _lambda.Function(
+            self,
+            "BackendApiHandlerFn",
+            function_name=f"karkhana-backend-api-{stage_env}",
+            runtime=_lambda.Runtime.PYTHON_3_12,
+            architecture=_lambda.Architecture.X86_64,
+            handler="entrypoint.handler",
+            code=_lambda.Code.from_asset(str(backend_app_zip)),
+            layers=[self.backend_deps_layer, self.ffmpeg_layer],
+            memory_size=1536,
+            timeout=Duration.seconds(30),
+            log_retention=logs.RetentionDays.ONE_WEEK,
+            environment={
+                "STORAGE_MODE": "aws",
+                "LLM_MODE": "bedrock",
+                "STT_MODE": "bedrock_audio",
+                "BEDROCK_MODEL_ID": "global.amazon.nova-2-lite-v1:0",
+                "BEDROCK_AUDIO_MODEL_ID": "mistral.voxtral-small-24b-2507",
+                "BEDROCK_STT_MODEL_ID": "mistral.voxtral-small-24b-2507",
+                "BEDROCK_TIMEOUT_SECONDS": "24",
+                "BEDROCK_FALLBACK_ON_ERROR": "true",
+                "TRANSCRIBE_LANGUAGE_CODE": "ur-PK",
+                "LOCAL_UPLOAD_DIR": "/tmp/local_uploads",
+                "CORS_ORIGINS": "*",
+                "S3_MEDIA_BUCKET": self.media_bucket.bucket_name,
+                "DDB_ORDERS_TABLE": self.orders_table.table_name,
+                "DDB_WORKERS_STOCK_TABLE": self.workers_stock_table.table_name,
+                "DDB_FLOOR_EVENTS_TABLE": self.floor_events_table.table_name,
+                "DDB_APPROVALS_TABLE": self.approvals_table.table_name,
+                "DDB_WS_CONNECTIONS_TABLE": self.ws_connections_table.table_name,
+                "STEP_FUNCTIONS_HITL_ARN": self.hitl_state_machine.state_machine_arn,
+            },
+        )
+
+        self.media_bucket.grant_read_write(self.backend_api_fn)
+        for tbl in (
+            self.orders_table,
+            self.workers_stock_table,
+            self.floor_events_table,
+            self.approvals_table,
+            self.ws_connections_table,
+        ):
+            tbl.grant_read_write_data(self.backend_api_fn)
+
+        self.backend_api_fn.add_to_role_policy(
+            iam.PolicyStatement(
+                sid="BackendStepFunctionsHitl",
+                actions=[
+                    "states:StartExecution",
+                    "states:SendTaskSuccess",
+                    "states:SendTaskFailure",
+                    "states:DescribeExecution",
+                    "states:DescribeStateMachine",
+                ],
+                resources=[
+                    self.hitl_state_machine.state_machine_arn,
+                    f"arn:aws:states:{self.region}:{self.account}:execution:karkhana-hitl-{stage_env}:*",
+                ],
+            )
+        )
+        self.backend_api_fn.add_to_role_policy(
+            iam.PolicyStatement(
+                sid="BackendBedrockNovaAndVoxtral",
+                actions=[
+                    "bedrock:InvokeModel",
+                    "bedrock:InvokeModelWithResponseStream",
+                ],
+                resources=[
+                    "arn:aws:bedrock:*::foundation-model/amazon.nova-*",
+                    "arn:aws:bedrock:*::foundation-model/mistral.voxtral-*",
+                    f"arn:aws:bedrock:*:{self.account}:inference-profile/*amazon.nova-*",
+                ],
+            )
+        )
+
+        backend_integration = apigwv2_integrations.HttpLambdaIntegration(
+            "BackendApiIntegration", self.backend_api_fn
+        )
+        backend_routes: list[tuple[str, list[apigwv2.HttpMethod]]] = [
+            ("/health", [apigwv2.HttpMethod.GET]),
+            ("/api/state", [apigwv2.HttpMethod.GET]),
+            ("/api/bootstrap", [apigwv2.HttpMethod.POST]),
+            ("/api/floor-event", [apigwv2.HttpMethod.POST]),
+            ("/api/approvals/{approval_id}/decision", [apigwv2.HttpMethod.POST]),
+            ("/api/reset-demo", [apigwv2.HttpMethod.POST]),
+        ]
+        for route_path, route_methods in backend_routes:
+            self.http_api.add_routes(
+                path=route_path,
+                methods=route_methods,
+                integration=backend_integration,
+            )
+
+        # ---------------------------------------------------------------------
+        # 5C. Phase 5: EventBridge 5-Minute Demo Warm-Up Rule + AWS Amplify PWA
+        # ---------------------------------------------------------------------
+        http_base_url = (self.http_api.url or "").rstrip("/")
+
+        self.demo_warmup_rule = events.Rule(
+            self,
+            "DemoWarmupRule",
+            rule_name=f"karkhana-demo-warmup-{stage_env}",
+            description="Keeps BackendApiFn and HitlRegisterTokenFn warm every 5 minutes for zero stage cold starts",
+            schedule=events.Schedule.rate(Duration.minutes(5)),
+            enabled=True,
+        )
+        self.demo_warmup_rule.add_target(
+            events_targets.LambdaFunction(
+                self.backend_api_fn,
+                event=events.RuleTargetInput.from_object(
+                    {
+                        "version": "2.0",
+                        "routeKey": "GET /health",
+                        "rawPath": "/health",
+                        "rawQueryString": "",
+                        "headers": {"host": "warmup.internal"},
+                        "requestContext": {
+                            "http": {
+                                "method": "GET",
+                                "path": "/health",
+                                "protocol": "HTTP/1.1",
+                                "sourceIp": "127.0.0.1",
+                                "userAgent": "EventBridgeWarmup",
+                            }
+                        },
+                        "isBase64Encoded": False,
+                    }
+                ),
+            )
+        )
+        self.demo_warmup_rule.add_target(
+            events_targets.LambdaFunction(
+                self.hitl_register_token_fn,
+                event=events.RuleTargetInput.from_object({"warmup": True}),
+            )
+        )
+
+        self.amplify_app = amplify.CfnApp(
+            self,
+            "KarkhanaAmplifyPwaApp",
+            name=f"karkhana-pulse-pwa-{stage_env}",
+            platform="WEB",
+            environment_variables=[
+                amplify.CfnApp.EnvironmentVariableProperty(
+                    name="NEXT_PUBLIC_API_URL",
+                    value=http_base_url,
+                ),
+                amplify.CfnApp.EnvironmentVariableProperty(
+                    name="NEXT_PUBLIC_WS_URL",
+                    value=self.ws_stage.url,
+                ),
+            ],
+            custom_rules=[
+                amplify.CfnApp.CustomRuleProperty(
+                    source="/floor",
+                    target="/floor/index.html",
+                    status="200",
+                ),
+                amplify.CfnApp.CustomRuleProperty(
+                    source="/owner",
+                    target="/owner/index.html",
+                    status="200",
+                ),
+            ],
+        )
+
+        self.amplify_main_branch = amplify.CfnBranch(
+            self,
+            "KarkhanaAmplifyMainBranch",
+            app_id=self.amplify_app.attr_app_id,
+            branch_name="main",
+            stage="PRODUCTION",
+            enable_auto_build=False,
+        )
+
+        # ---------------------------------------------------------------------
         # 6. Scoped Least-Privilege IAM Dev User for Partner B (`STORAGE_MODE=aws`)
         # ---------------------------------------------------------------------
         self.partner_b_user = iam.User(
@@ -630,8 +860,6 @@ class KarkhanaCoreStack(Stack):
         # ---------------------------------------------------------------------
         # 7. CloudFormation Outputs (1-to-1 Mapping to `.env.example`)
         # ---------------------------------------------------------------------
-        http_base_url = (self.http_api.url or "").rstrip("/")
-
         CfnOutput(self, "AwsRegion", value=self.region)
         CfnOutput(self, "BedrockModelId", value="global.amazon.nova-2-lite-v1:0")
         CfnOutput(self, "BedrockSttModelId", value="mistral.voxtral-small-24b-2507")
@@ -646,3 +874,12 @@ class KarkhanaCoreStack(Stack):
         CfnOutput(self, "NextPublicWsUrl", value=self.ws_stage.url)
         CfnOutput(self, "PartnerBIamUserName", value=self.partner_b_user.user_name)
         CfnOutput(self, "MultimodalAiFunctionName", value=self.multimodal_ai_fn.function_name)
+        CfnOutput(self, "BackendApiFunctionName", value=self.backend_api_fn.function_name)
+        CfnOutput(self, "WarmupRuleName", value=self.demo_warmup_rule.rule_name)
+        CfnOutput(self, "AmplifyAppId", value=self.amplify_app.attr_app_id)
+        CfnOutput(self, "AmplifyBranchName", value=self.amplify_main_branch.branch_name)
+        CfnOutput(
+            self,
+            "PublicFrontendUrl",
+            value=f"https://main.{self.amplify_app.attr_default_domain}",
+        )
